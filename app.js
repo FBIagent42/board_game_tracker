@@ -38,6 +38,14 @@ let configPromise;
 let currentSession;
 let currentUser;
 let games = [];
+let catalogMatches = [];
+let collectionClassifications = new Map();
+let catalogClassifications = new Map();
+let facetOptions = { categories: [], mechanics: [] };
+const facetSelections = {
+  collection: { categories: new Set(), mechanics: new Set() },
+  catalog: { categories: new Set(), mechanics: new Set() },
+};
 let searchTimer;
 let enrichmentTimer;
 let activeSearch = 0;
@@ -81,6 +89,118 @@ async function supabaseGet(table, params) {
   return response.json();
 }
 
+async function loadFacetOptions() {
+  const [categories, mechanics] = await Promise.all([
+    loadNameOptions("subcategory"),
+    loadNameOptions("mechanic"),
+  ]);
+  facetOptions = { categories, mechanics };
+  renderFacetControls();
+}
+
+async function loadNameOptions(table) {
+  const names = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await supabaseGet(table, {
+      select: "name",
+      order: "name.asc",
+      limit: "1000",
+      offset: String(offset),
+    });
+    names.push(...rows.map((row) => row.name));
+    if (rows.length < 1000) return names;
+  }
+}
+
+async function loadGameClassifications(gameIds) {
+  const classifications = new Map(gameIds.map((id) => [Number(id), { categories: [], mechanics: [] }]));
+  const relationTables = [
+    { table: "game_subcategory", column: "subcategory_name", key: "categories" },
+    { table: "game_mechanic", column: "mechanic_name", key: "mechanics" },
+  ];
+
+  for (let start = 0; start < gameIds.length; start += 100) {
+    const batch = gameIds.slice(start, start + 100).map(Number);
+    for (const relation of relationTables) {
+      for (let offset = 0; ; offset += 1000) {
+        const rows = await supabaseGet(relation.table, {
+          select: `game_id,${relation.column}`,
+          game_id: `in.(${batch.join(",")})`,
+          limit: "1000",
+          offset: String(offset),
+        });
+        for (const row of rows) {
+          const game = classifications.get(Number(row.game_id));
+          if (game && row[relation.column]) game[relation.key].push(row[relation.column]);
+        }
+        if (rows.length < 1000) break;
+      }
+    }
+  }
+  return classifications;
+}
+
+function renderFacetControls() {
+  document.querySelectorAll("[data-facet-filter]").forEach(renderFacetTree);
+}
+
+function renderFacetTree(root) {
+  const scope = root.dataset.facetFilter;
+  const selection = facetSelections[scope];
+  if (!selection) return;
+  const query = root.querySelector("[data-facet-search]").value.trim().toLocaleLowerCase();
+  const groups = [
+    { title: "Categories", key: "categories", names: facetOptions.categories },
+    { title: "Mechanics", key: "mechanics", names: facetOptions.mechanics },
+  ];
+  const markup = groups.map((group) => {
+    const options = group.names.filter((name) => name.toLocaleLowerCase().includes(query));
+    const items = options.map((name) => `<label class="facet-option">
+      <input type="checkbox" data-facet-kind="${group.key}" data-facet-name="${escapeHtml(name)}" ${selection[group.key].has(name) ? "checked" : ""} />
+      <span>${escapeHtml(name)}</span>
+    </label>`).join("");
+    return `<details class="facet-group" open>
+      <summary>${group.title}<span>${options.length}</span></summary>
+      <div class="facet-options" role="group" aria-label="${group.title}">${items || `<p class="facet-empty">${query ? "No matches." : "No BGG entries yet."}</p>`}</div>
+    </details>`;
+  }).join("");
+  root.querySelector("[data-facet-tree]").innerHTML = markup;
+  const selectedCount = selection.categories.size + selection.mechanics.size;
+  root.querySelector("[data-facet-count]").textContent = selectedCount ? `(${selectedCount})` : "";
+  root.querySelector("[data-facet-summary]").textContent = selectedCount
+    ? `${selectedCount} filter${selectedCount === 1 ? "" : "s"} selected`
+    : "No filters selected";
+}
+
+function filterGamesByFacets(gameList, scope, classifications) {
+  const selection = facetSelections[scope];
+  if (!selection || (!selection.categories.size && !selection.mechanics.size)) return gameList;
+  return gameList.filter((game) => {
+    const id = Number(game.game_id ?? game.id);
+    const labels = classifications.get(id) || { categories: [], mechanics: [] };
+    const matchesCategories = !selection.categories.size
+      || labels.categories.some((name) => selection.categories.has(name));
+    const matchesMechanics = !selection.mechanics.size
+      || labels.mechanics.some((name) => selection.mechanics.has(name));
+    return matchesCategories && matchesMechanics;
+  }).sort((a, b) => facetMatchScore(b, scope, classifications) - facetMatchScore(a, scope, classifications));
+}
+
+function facetMatchScore(game, scope, classifications) {
+  const selection = facetSelections[scope];
+  if (!selection) return 0;
+  const id = Number(game.game_id ?? game.id);
+  const labels = classifications.get(id) || { categories: [], mechanics: [] };
+  let score = 0;
+  for (const name of selection.categories) {
+    if (labels.categories.includes(name)) score += 1;
+  }
+  for (const name of selection.mechanics) {
+    if (labels.mechanics.includes(name)) score += 1;
+  }
+  return score;
+}
+
 function setLoading(loading) {
   loginButton.disabled = loading;
   loginButton.innerHTML = loading ? "Signing in…" : 'Sign in <span aria-hidden="true">→</span>';
@@ -104,6 +224,7 @@ async function loadCollection() {
     dateAdded: row.date_added,
     ...(Array.isArray(row.game) ? row.game[0] : row.game),
   })).filter((game) => game.name);
+  collectionClassifications = await loadGameClassifications(games.map((game) => game.id));
   renderCollection();
 }
 
@@ -117,7 +238,7 @@ async function openUserSession(session) {
   if (!users.length) throw new Error("Your account profile is still being created. Please sign out and try again shortly.");
 
   currentUser = users[0];
-  await loadCollection();
+  await Promise.all([loadCollection(), loadFacetOptions()]);
   signupView.hidden = true;
   loginView.hidden = true;
   collectionView.hidden = false;
@@ -129,6 +250,8 @@ function openCatalogSearch() {
   collectionView.hidden = true;
   gameSearchView.hidden = false;
   catalogInput.value = "";
+  catalogMatches = [];
+  catalogClassifications = new Map();
   catalogResults.innerHTML = "";
   showMessage(catalogStatus, "Start typing to search games.");
   catalogInput.focus();
@@ -186,8 +309,18 @@ async function enrichMissingGames(targetGames, query, requestId) {
     if (requestId !== activeSearch || catalogInput.value.trim() !== query) return;
 
     const updatedById = new Map((result.games || []).map((game) => [Number(game.game_id), game]));
-    const updatedResults = targetGames.map((game) => ({ ...game, ...(updatedById.get(Number(game.game_id)) || {}) }));
-    renderCatalogResults(updatedResults);
+    catalogMatches = catalogMatches.map((game) => ({
+      ...game,
+      ...(updatedById.get(Number(game.game_id)) || {}),
+    }));
+    catalogClassifications = await loadGameClassifications(catalogMatches.map((game) => game.game_id));
+    await loadFacetOptions();
+    if (requestId !== activeSearch || catalogInput.value.trim() !== query) return;
+    renderCatalogResults(filterGamesByFacets(catalogMatches, "catalog", catalogClassifications).slice(0, 25));
+    if (games.length) {
+      collectionClassifications = await loadGameClassifications(games.map((game) => game.id));
+      renderCollection();
+    }
     if (result.enriched) {
       showMessage(catalogStatus, `Loaded BGG details for ${result.enriched} game${result.enriched === 1 ? "" : "s"}.`);
     } else {
@@ -203,6 +336,8 @@ async function searchCatalog(rawQuery) {
   clearTimeout(enrichmentTimer);
   const query = rawQuery.trim();
   const requestId = ++activeSearch;
+  catalogMatches = [];
+  catalogClassifications = new Map();
   catalogResults.innerHTML = "";
   if (query.length < 2) {
     showMessage(catalogStatus, "Type at least two characters to search.");
@@ -228,18 +363,25 @@ async function searchCatalog(rawQuery) {
       || a.name.length - b.name.length
       || a.name.localeCompare(b.name)
     );
-    const expansionMatches = matches;
-    const visibleMatches = expansionMatches.slice(0, 25);
+    catalogMatches = matches;
+    catalogClassifications = await loadGameClassifications(matches.map((game) => game.game_id));
+    if (requestId !== activeSearch) return;
+    const filteredMatches = filterGamesByFacets(matches, "catalog", catalogClassifications);
+    const visibleMatches = filteredMatches.slice(0, 25);
     renderCatalogResults(visibleMatches);
-    if (visibleMatches.length) {
+    const selectedFacets = facetSelections.catalog.categories.size + facetSelections.catalog.mechanics.size > 0;
+    const enrichmentCandidates = selectedFacets ? matches.slice(0, 25) : visibleMatches;
+    if (enrichmentCandidates.length) {
       enrichmentTimer = setTimeout(
-        () => enrichMissingGames(visibleMatches, query, requestId),
+        () => enrichMissingGames(enrichmentCandidates, query, requestId),
         BGG_ENRICHMENT_DELAY_MS,
       );
     }
-    showMessage(catalogStatus, expansionMatches.length
-      ? `Showing ${Math.min(expansionMatches.length, 25)} of ${expansionMatches.length} title matches. Missing BGG details, mechanics, and categories are checked if you stay on this search for 5 seconds.`
-      : "No matching titles found. Try another search.");
+    showMessage(catalogStatus, !matches.length
+      ? "No matching titles found. Try another search."
+      : !filteredMatches.length
+        ? "No games match these category and mechanic filters yet. Missing BGG classifications will be checked after 5 seconds."
+        : `Showing ${Math.min(filteredMatches.length, 25)} of ${filteredMatches.length} matching titles. Missing BGG details, mechanics, and categories are checked if you stay on this search for 5 seconds.`);
   } catch (error) {
     if (requestId !== activeSearch) return;
     showMessage(catalogStatus, error.message || "Could not search the catalog.", true);
@@ -286,7 +428,7 @@ async function addGameToCollection(gameId, button) {
       p_game_id: Number(gameId),
     });
     if (error) throw error;
-    await loadCollection();
+    await Promise.all([loadCollection(), loadFacetOptions()]);
     button.textContent = "In your collection";
     showMessage(catalogStatus, "Game added to your collection.");
   } catch (error) {
@@ -447,7 +589,7 @@ async function importBggCollection() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || `Collection import failed (${response.status}).`);
-    await loadCollection();
+    await Promise.all([loadCollection(), loadFacetOptions()]);
     showMessage(
       collectionMessage,
       `Imported ${result.collection_rows} BGG items; added ${result.new_games} missing catalog games and refreshed details for ${result.enriched_games || 0}.${result.enrichment_warning ? ` BGG detail refresh: ${result.enrichment_warning}` : ""}`,
@@ -464,8 +606,12 @@ function renderCollection() {
   const search = searchInput.value.trim().toLocaleLowerCase();
   const sortBy = sortSelect.value;
   const searched = games.filter((game) => game.name.toLocaleLowerCase().includes(search));
-  const filtered = filterGamesByExpansion(searched, collectionExpansionFilter.value);
+  const expandedFiltered = filterGamesByExpansion(searched, collectionExpansionFilter.value);
+  const filtered = filterGamesByFacets(expandedFiltered, "collection", collectionClassifications);
   filtered.sort((a, b) => {
+    const facetScore = facetMatchScore(b, "collection", collectionClassifications)
+      - facetMatchScore(a, "collection", collectionClassifications);
+    if (facetScore) return facetScore;
     if (sortBy === "plays_asc") return a.plays - b.plays || a.name.localeCompare(b.name);
     if (sortBy === "plays_desc") return b.plays - a.plays || a.name.localeCompare(b.name);
     if (sortBy === "year_asc") return (a.year_published || 0) - (b.year_published || 0) || a.name.localeCompare(b.name);
@@ -513,6 +659,27 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function applyCatalogFacetSelection() {
+  const filtered = filterGamesByFacets(catalogMatches, "catalog", catalogClassifications);
+  renderCatalogResults(filtered.slice(0, 25));
+  if (!catalogMatches.length) return;
+  showMessage(catalogStatus, filtered.length
+    ? `Showing ${Math.min(filtered.length, 25)} of ${filtered.length} matching titles.`
+    : "No games match these category and mechanic filters yet. Missing BGG classifications will be checked after 5 seconds.");
+}
+
+function scheduleCatalogFacetEnrichment() {
+  clearTimeout(enrichmentTimer);
+  if (!catalogMatches.length) return;
+  const query = catalogInput.value.trim();
+  const requestId = activeSearch;
+  const candidates = catalogMatches.slice(0, 25);
+  enrichmentTimer = setTimeout(
+    () => enrichMissingGames(candidates, query, requestId),
+    BGG_ENRICHMENT_DELAY_MS,
+  );
+}
+
 function showLoginView() {
   currentSession = null;
   currentUser = null;
@@ -557,6 +724,58 @@ signupForm.addEventListener("submit", async (event) => {
 document.querySelector("#open-signup").addEventListener("click", showSignupView);
 document.querySelector("#back-to-signin").addEventListener("click", showSigninView);
 signupUsernameInput.addEventListener("input", updateUsernameAvailability);
+document.querySelectorAll("[data-facet-filter]").forEach((root) => {
+  root.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-facet-toggle]");
+    if (toggle) {
+      const popover = root.querySelector("[data-facet-popover]");
+      const opening = popover.hidden;
+      document.querySelectorAll("[data-facet-popover]").forEach((panel) => { panel.hidden = true; });
+      document.querySelectorAll("[data-facet-toggle]").forEach((button) => button.setAttribute("aria-expanded", "false"));
+      popover.hidden = !opening;
+      toggle.setAttribute("aria-expanded", String(opening));
+      if (opening) root.querySelector("[data-facet-search]").focus();
+      return;
+    }
+
+    if (event.target.closest("[data-facet-clear]")) {
+      const selection = facetSelections[root.dataset.facetFilter];
+      selection.categories.clear();
+      selection.mechanics.clear();
+      renderFacetControls();
+      if (root.dataset.facetFilter === "collection") renderCollection();
+      else {
+        applyCatalogFacetSelection();
+        scheduleCatalogFacetEnrichment();
+      }
+    }
+  });
+
+  root.addEventListener("input", (event) => {
+    if (event.target.matches("[data-facet-search]")) renderFacetTree(root);
+  });
+
+  root.addEventListener("change", (event) => {
+    const checkbox = event.target.closest("[data-facet-kind]");
+    if (!checkbox) return;
+    const selection = facetSelections[root.dataset.facetFilter];
+    const chosen = selection[checkbox.dataset.facetKind];
+    if (checkbox.checked) chosen.add(checkbox.dataset.facetName);
+    else chosen.delete(checkbox.dataset.facetName);
+    renderFacetControls();
+    if (root.dataset.facetFilter === "collection") renderCollection();
+    else {
+      applyCatalogFacetSelection();
+      scheduleCatalogFacetEnrichment();
+    }
+  });
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-facet-filter]")) return;
+  document.querySelectorAll("[data-facet-popover]").forEach((popover) => { popover.hidden = true; });
+  document.querySelectorAll("[data-facet-toggle]").forEach((toggle) => toggle.setAttribute("aria-expanded", "false"));
+});
 document.querySelector(".brand").addEventListener("click", (event) => {
   event.preventDefault();
   if (currentSession && currentUser) {

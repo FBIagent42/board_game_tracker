@@ -109,6 +109,23 @@
               <option value="base">Base games</option>
             </select>
           </label>
+          <div class="facet-filter" data-facet-filter="collection">
+            <button class="facet-toggle" type="button" data-facet-toggle aria-expanded="false">
+              Categories &amp; mechanics <span class="facet-selection-count" data-facet-count></span>
+            </button>
+            <div class="facet-popover" data-facet-popover hidden>
+              <label class="facet-search-label">
+                <span class="visually-hidden">Find a category or mechanic</span>
+                <input type="search" data-facet-search placeholder="Type to filter options" autocomplete="off" />
+              </label>
+              <div class="facet-tree" data-facet-tree role="tree"></div>
+              <div class="facet-actions">
+                <span data-facet-summary>No filters selected</span>
+                <button type="button" class="text-button" data-facet-clear>Clear</button>
+              </div>
+              <p class="facet-help">Choose any values within a group. When both groups are used, games must match at least one in each. Games matching more selected values appear first.</p>
+            </div>
+          </div>
         </div>
 
         <p id="collection-message" class="message" role="status" hidden></p>
@@ -135,6 +152,23 @@
               <option value="base">Base games</option>
             </select>
           </label>
+          <div class="facet-filter" data-facet-filter="catalog">
+            <button class="facet-toggle" type="button" data-facet-toggle aria-expanded="false">
+              Categories &amp; mechanics <span class="facet-selection-count" data-facet-count></span>
+            </button>
+            <div class="facet-popover" data-facet-popover hidden>
+              <label class="facet-search-label">
+                <span class="visually-hidden">Find a category or mechanic</span>
+                <input type="search" data-facet-search placeholder="Type to filter options" autocomplete="off" />
+              </label>
+              <div class="facet-tree" data-facet-tree role="tree"></div>
+              <div class="facet-actions">
+                <span data-facet-summary>No filters selected</span>
+                <button type="button" class="text-button" data-facet-clear>Clear</button>
+              </div>
+              <p class="facet-help">Choose any values within a group. When both groups are used, games must match at least one in each. Games matching more selected values appear first.</p>
+            </div>
+          </div>
         </div>
         <p id="catalog-status" class="message" role="status" aria-live="polite">Start typing to search games.</p>
         <div id="catalog-results" class="game-grid catalog-grid" aria-live="polite"></div>
