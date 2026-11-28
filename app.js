@@ -44,19 +44,6 @@ let activeSearch = 0;
 let usernameCheckTimer;
 
 const BGG_ENRICHMENT_DELAY_MS = 5000;
-const BGG_CHECK_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
-const CORE_GAME_FIELDS = [
-  "image_url",
-  "description",
-  "year_published",
-  "game_weight",
-  "min_players",
-  "max_players",
-  "manufacturer_playtime",
-  "community_min_playtime",
-  "community_max_playtime",
-  "manufacturer_age_rec",
-];
 
 async function loadConfig() {
   if (supabaseClient) return;
@@ -166,19 +153,10 @@ function filterGamesByExpansion(gameList, filter) {
   return gameList;
 }
 
-function needsBggData(game) {
-  const incomplete = CORE_GAME_FIELDS.some((field) =>
-    game[field] === null || game[field] === undefined
-      || (typeof game[field] === "string" && game[field].trim() === "")
-  );
-  if (!incomplete) return false;
-  if (!game.bgg_last_checked_at) return true;
-  const lastChecked = Date.parse(game.bgg_last_checked_at);
-  return !Number.isFinite(lastChecked) || Date.now() - lastChecked >= BGG_CHECK_COOLDOWN_MS;
-}
-
 async function enrichMissingGames(targetGames, query, requestId) {
-  const ids = targetGames.filter(needsBggData).map((game) => game.game_id);
+  // The Edge Function checks both scalar metadata and classification relationships
+  // before deciding whether it needs to call BGG.
+  const ids = targetGames.map((game) => game.game_id);
   if (!ids.length) return;
 
   try {
@@ -253,17 +231,14 @@ async function searchCatalog(rawQuery) {
     const expansionMatches = matches;
     const visibleMatches = expansionMatches.slice(0, 25);
     renderCatalogResults(visibleMatches);
-    const incompleteMatches = visibleMatches.filter(needsBggData);
-    if (incompleteMatches.length) {
+    if (visibleMatches.length) {
       enrichmentTimer = setTimeout(
         () => enrichMissingGames(visibleMatches, query, requestId),
         BGG_ENRICHMENT_DELAY_MS,
       );
     }
     showMessage(catalogStatus, expansionMatches.length
-      ? incompleteMatches.length
-        ? `Showing ${Math.min(expansionMatches.length, 25)} of ${expansionMatches.length} title matches. Missing BGG details load if you stay on this search for 5 seconds.`
-        : `Showing ${Math.min(expansionMatches.length, 25)} of ${expansionMatches.length} title matches.`
+      ? `Showing ${Math.min(expansionMatches.length, 25)} of ${expansionMatches.length} title matches. Missing BGG details, mechanics, and categories are checked if you stay on this search for 5 seconds.`
       : "No matching titles found. Try another search.");
   } catch (error) {
     if (requestId !== activeSearch) return;

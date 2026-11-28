@@ -199,6 +199,30 @@ async function loadExistingGames(gameIds: number[]): Promise<Map<number, Record<
   return existing;
 }
 
+async function loadClassifiedGameIds(
+  table: "game_mechanic" | "game_subcategory",
+  gameIds: number[],
+): Promise<Set<number>> {
+  const classified = new Set<number>();
+  for (let start = 0; start < gameIds.length; start += 300) {
+    const batch = gameIds.slice(start, start + 300);
+    const query = new URLSearchParams({ select: "game_id", game_id: `in.(${batch.join(",")})` });
+    for (let offset = 0; ; offset += 1000) {
+      const response = await databaseRequest(`${table}?${query}`, {
+        headers: {
+          "Range-Unit": "items",
+          Range: `${offset}-${offset + 999}`,
+        },
+      });
+      if (!response.ok) throw new Error(`Supabase ${table} lookup failed (${response.status}).`);
+      const rows = await response.json();
+      for (const row of rows) classified.add(Number(row.game_id));
+      if (rows.length < 1000) break;
+    }
+  }
+  return classified;
+}
+
 function isMissing(value: unknown): boolean {
   return value === null || value === undefined || (typeof value === "string" && !value.trim());
 }
@@ -262,13 +286,20 @@ Deno.serve(async (request) => {
     const ids = collection.map((game) => game.game_id);
     const existingGames = await loadExistingGames(ids);
     const existingIds = new Set(existingGames.keys());
+    const [gamesWithMechanics, gamesWithCategories] = await Promise.all([
+      loadClassifiedGameIds("game_mechanic", ids),
+      loadClassifiedGameIds("game_subcategory", ids),
+    ]);
     const missingGames = collection
       .filter((game) => !existingIds.has(game.game_id))
       .map(({ game_id, name, year_published }) => ({ game_id, name, year_published }));
     const enrichmentIds = collection
       .filter((game) => {
         const existing = existingGames.get(game.game_id);
-        return !existing || DETAILS_FIELDS.slice(2).some((field) => isMissing(existing[field]));
+        return !existing
+          || DETAILS_FIELDS.slice(2).some((field) => isMissing(existing[field]))
+          || !gamesWithMechanics.has(game.game_id)
+          || !gamesWithCategories.has(game.game_id);
       })
       .map((game) => game.game_id);
     await writeBatches("game", missingGames, "game_id", "ignore-duplicates");

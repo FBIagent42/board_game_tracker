@@ -49,6 +49,12 @@ type GameRow = Record<string, string | number | boolean | null> & {
   bgg_last_checked_at: string | null;
 };
 
+type ParsedBggGame = {
+  fields: Record<string, unknown>;
+  mechanics: string[];
+  categories: string[];
+};
+
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -64,8 +70,13 @@ function isComplete(game: GameRow): boolean {
   return COMPLETENESS_FIELDS.every((field) => !missing(game[field]));
 }
 
-function needsBggCheck(game: GameRow, now = Date.now()): boolean {
-  if (isComplete(game)) return false;
+function needsBggCheck(
+  game: GameRow,
+  hasMechanics: boolean,
+  hasCategories: boolean,
+  now = Date.now(),
+): boolean {
+  if (isComplete(game) && hasMechanics && hasCategories) return false;
   if (!game.bgg_last_checked_at) return true;
   const lastChecked = Date.parse(game.bgg_last_checked_at);
   return !Number.isFinite(lastChecked) || now - lastChecked >= CHECK_COOLDOWN_MS;
@@ -153,7 +164,7 @@ function value(node: XmlNode | undefined): string | null {
   return node?.attributes.value ?? null;
 }
 
-function parseBggItems(xmlText: string): Map<number, Record<string, unknown>> {
+function parseBggItems(xmlText: string): Map<number, ParsedBggGame> {
   const document = parseXml(xmlText);
   const items = child(document, "items");
   if (!items) throw new Error("BGG returned invalid XML.");
@@ -175,22 +186,33 @@ function parseBggItems(xmlText: string): Map<number, Record<string, unknown>> {
     const description = child(item, "description")?.text.trim() || null;
     const itemValue = (name: string) => value(child(item, name));
 
+    const links = item.children.filter((candidate) => candidate.name === "link");
+    const linkNames = (type: string) => [...new Set(links
+      .filter((link) => link.attributes.type === type)
+      .map((link) => link.attributes.value?.trim() ?? "")
+      .filter(Boolean))];
+
     result.set(gameId, {
-      game_id: gameId,
-      is_expansion: item.attributes.type === "boardgameexpansion",
-      name: primaryName,
-      description,
-      year_published: numericValue(itemValue("yearpublished"), true),
-      game_weight: numericValue(value(averageWeight)),
-      avg_rating: numericValue(value(average)),
-      bayes_avg_rating: numericValue(value(bayesAverage)),
-      min_players: numericValue(itemValue("minplayers"), true),
-      max_players: numericValue(itemValue("maxplayers"), true),
-      manufacturer_playtime: numericValue(itemValue("playingtime"), true),
-      community_min_playtime: numericValue(itemValue("minplaytime"), true),
-      community_max_playtime: numericValue(itemValue("maxplaytime"), true),
-      manufacturer_age_rec: numericValue(itemValue("minage"), true),
-      image_url: image || thumbnail,
+      fields: {
+        game_id: gameId,
+        is_expansion: item.attributes.type === "boardgameexpansion",
+        name: primaryName,
+        description,
+        year_published: numericValue(itemValue("yearpublished"), true),
+        game_weight: numericValue(value(averageWeight)),
+        avg_rating: numericValue(value(average)),
+        bayes_avg_rating: numericValue(value(bayesAverage)),
+        min_players: numericValue(itemValue("minplayers"), true),
+        max_players: numericValue(itemValue("maxplayers"), true),
+        manufacturer_playtime: numericValue(itemValue("playingtime"), true),
+        community_min_playtime: numericValue(itemValue("minplaytime"), true),
+        community_max_playtime: numericValue(itemValue("maxplaytime"), true),
+        manufacturer_age_rec: numericValue(itemValue("minage"), true),
+        image_url: image || thumbnail,
+      },
+      mechanics: linkNames("boardgamemechanic"),
+      // BGG exposes categories, not a separate subcategory link type.
+      categories: linkNames("boardgamecategory"),
     });
   }
   return result;
@@ -238,6 +260,68 @@ async function loadGames(ids: number[]): Promise<GameRow[]> {
   return await response.json();
 }
 
+async function loadClassifiedGameIds(table: "game_mechanic" | "game_subcategory", ids: number[]): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const query = new URLSearchParams({ select: "game_id", game_id: `in.(${ids.join(",")})` });
+  const classified = new Set<number>();
+  for (let offset = 0; ; offset += 1000) {
+    const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${query}`, {
+      headers: serviceHeaders({
+        "Range-Unit": "items",
+        Range: `${offset}-${offset + 999}`,
+      }),
+    });
+    if (!response.ok) throw new Error(`Supabase ${table} lookup failed (${response.status}).`);
+    const rows = await response.json();
+    for (const row of rows) classified.add(Number(row.game_id));
+    if (rows.length < 1000) return classified;
+  }
+}
+
+async function upsertRows(table: string, conflict: string, rows: Record<string, unknown>[]): Promise<void> {
+  for (let start = 0; start < rows.length; start += 300) {
+    const query = new URLSearchParams({ on_conflict: conflict });
+    const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${query}`, {
+      method: "POST",
+      headers: serviceHeaders({
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      }),
+      body: JSON.stringify(rows.slice(start, start + 300)),
+    });
+    if (!response.ok) throw new Error(`Supabase ${table} write failed (${response.status}).`);
+  }
+}
+
+async function replaceClassificationLinks(
+  lookupTable: "mechanic" | "subcategory",
+  linkTable: "game_mechanic" | "game_subcategory",
+  linkColumn: "mechanic_name" | "subcategory_name",
+  bggItems: Map<number, ParsedBggGame>,
+  getNames: (game: ParsedBggGame) => string[],
+): Promise<void> {
+  const gameIds = [...bggItems.keys()];
+  if (!gameIds.length) return;
+  const names = [...new Set([...bggItems.values()].flatMap(getNames))];
+  if (names.length) await upsertRows(lookupTable, "name", names.map((name) => ({ name })));
+
+  const deleteQuery = new URLSearchParams({ game_id: `in.(${gameIds.join(",")})` });
+  const deleteResponse = await fetch(`${supabaseUrl}/rest/v1/${linkTable}?${deleteQuery}`, {
+    method: "DELETE",
+    headers: serviceHeaders({ Prefer: "return=minimal" }),
+  });
+  if (!deleteResponse.ok) throw new Error(`Supabase ${linkTable} replacement failed (${deleteResponse.status}).`);
+
+  const links = [...bggItems.entries()].flatMap(([gameId, game]) =>
+    getNames(game).map((name) => ({ game_id: gameId, [linkColumn]: name })));
+  if (links.length) await upsertRows(linkTable, `game_id,${linkColumn}`, links);
+}
+
+async function writeClassifications(bggItems: Map<number, ParsedBggGame>): Promise<void> {
+  await replaceClassificationLinks("mechanic", "game_mechanic", "mechanic_name", bggItems, (game) => game.mechanics);
+  await replaceClassificationLinks("subcategory", "game_subcategory", "subcategory_name", bggItems, (game) => game.categories);
+}
+
 async function claimRequestSlot(): Promise<number> {
   const response = await fetch(`${supabaseUrl}/rest/v1/rpc/claim_bgg_request_slot`, {
     method: "POST",
@@ -266,7 +350,7 @@ async function waitForRequestSlot(): Promise<void> {
 
 async function writeBggResults(
   candidates: GameRow[],
-  bggItems: Map<number, Record<string, unknown>>,
+  bggItems: Map<number, ParsedBggGame>,
   checkedAt: string,
 ): Promise<void> {
   const existingById = new Map(candidates.map((game) => [game.game_id, game]));
@@ -275,7 +359,7 @@ async function writeBggResults(
     const existing = existingById.get(gameId);
     if (!existing) continue;
     const merged: Record<string, unknown> = { ...existing, bgg_last_checked_at: checkedAt };
-    for (const [field, value] of Object.entries(bgg)) {
+    for (const [field, value] of Object.entries(bgg.fields)) {
       if (field === "game_id") continue;
       if (!missing(value)) merged[field] = value;
     }
@@ -294,6 +378,8 @@ async function writeBggResults(
     if (!response.ok) throw new Error(`Supabase game update failed (${response.status}).`);
   }
 
+  await writeClassifications(new Map([...bggItems].filter(([gameId]) => existingById.has(gameId))));
+
   const checkedIds = candidates.map((game) => game.game_id);
   const query = new URLSearchParams({ game_id: `in.(${checkedIds.join(",")})` });
   const response = await fetch(`${supabaseUrl}/rest/v1/game?${query}`, {
@@ -309,14 +395,26 @@ async function writeBggResults(
 
 async function enrichBatch(ids: number[]): Promise<number[]> {
   for (let attempt = 1; attempt <= 5; attempt++) {
-    let candidates = (await loadGames(ids)).filter((game) => needsBggCheck(game));
+    const initialGames = await loadGames(ids);
+    const [initialMechanics, initialCategories] = await Promise.all([
+      loadClassifiedGameIds("game_mechanic", ids),
+      loadClassifiedGameIds("game_subcategory", ids),
+    ]);
+    let candidates = initialGames.filter((game) =>
+      needsBggCheck(game, initialMechanics.has(game.game_id), initialCategories.has(game.game_id)));
     if (!candidates.length) return [];
 
     await waitForRequestSlot();
 
     // Another invocation may have filled these rows while this request waited.
-    candidates = (await loadGames(candidates.map((game) => game.game_id)))
-      .filter((game) => needsBggCheck(game));
+    const candidateIds = candidates.map((game) => game.game_id);
+    const [latestGames, latestMechanics, latestCategories] = await Promise.all([
+      loadGames(candidateIds),
+      loadClassifiedGameIds("game_mechanic", candidateIds),
+      loadClassifiedGameIds("game_subcategory", candidateIds),
+    ]);
+    candidates = latestGames.filter((game) =>
+      needsBggCheck(game, latestMechanics.has(game.game_id), latestCategories.has(game.game_id)));
     if (!candidates.length) return [];
 
     const requestedIds = candidates.map((game) => game.game_id);
