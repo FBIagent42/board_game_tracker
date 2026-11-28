@@ -8,4 +8,6 @@
 | 11/26/2026 | Added automatic data collection and filters for expantions | 3.0   |
 | 11/26/2026 | Fixed Deduplication errors | 0.5   |
 | 11/27/2026 | Added User authentication, updates to personal collection, and mass collection pull from BGG | 3.0   |
-| **Total** |                           | **11.0** |
+| 11/28/2026 | Updated Mechanic/Category table and added filter to collection and search | 1.0   |
+
+| **Total** |                           | **[](#SUM(C1:C9))** |
