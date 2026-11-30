@@ -1,6 +1,7 @@
 | Date      | Description               | Hours |
 |-----------|---------------------------|------:|
 | 11/16/2026 | Initial set up of repo, README and Project log | 0.5   |
+| 11/18/2026 | Proposed Project and offered feedback on others projects | 1.5   |
 | 11/23/2026 | Set up Supabase | 0.5   |
 | 11/24/2026 | Created database schema and added base data | 1.0   |
 | 11/24/2026 | Created basic website | 1.0   |
@@ -9,4 +10,5 @@
 | 11/26/2026 | Fixed Deduplication errors | 0.5   |
 | 11/27/2026 | Added User authentication, updates to personal collection, and mass collection pull from BGG | 3.0   |
 | 11/28/2026 | Updated Mechanic/Category table and added filter to collection and search | 1.5   |
-| **Total** |                           | **[12.5](#SUM(C1:C9))** |
+| 11/29/2026 | Created schema and relationships for players and plays | 1.0   |
+| **Total** |                           | **[15](#SUM(C1:C11))** |

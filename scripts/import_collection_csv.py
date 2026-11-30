@@ -508,7 +508,7 @@ def main() -> None:
         {
             "user_id": args.user_id,
             "game_id": row["game_id"],
-            "numplays": row["numplays"],
+            "bgg_numplays": row["numplays"],
             "own": row["own"],
         }
         for row in collection
@@ -539,9 +539,9 @@ def main() -> None:
     print(f"Filled missing fields in existing game rows: {games_filled}")
     print(f"Upserted collection rows for local user {args.user_id}: {collection_imported}")
     print(
-        "BGG play count total imported: "
+        "BGG historical play count total imported: "
         f"{sum(row['numplays'] for row in collection_rows)}. "
-        "This is an initial snapshot; a future plays table should become the source of truth."
+        "The database combines this snapshot with individually recorded plays."
     )
     print("Existing collection rows absent from BGG's response were left unchanged.")
 

@@ -307,7 +307,7 @@ Deno.serve(async (request) => {
       user_id: userId,
       game_id: game.game_id,
       own: game.own,
-      numplays: game.numplays,
+      bgg_numplays: game.numplays,
     })), "user_id,game_id");
 
     let enrichedGames = 0;
