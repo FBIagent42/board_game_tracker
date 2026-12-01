@@ -168,15 +168,12 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .site-sidebar-heading h2 { margin: 0; color: #fff; font: 600 21px 'Playfair Display', Georgia, serif; }
 .sidebar-close { width: 32px; height: 32px; border: 0; border-radius: 6px; color: rgba(255,255,255,.85); background: transparent; font-size: 23px; line-height: 1; }
 .sidebar-close:hover { color: #fff; background: rgba(255,255,255,.12); }
-.site-sidebar-nav, .plays-sidebar-nav { display: grid; gap: 3px; padding: 14px 12px 0; }
-.site-sidebar-nav a, .plays-menu-option { min-height: 43px; padding: 0 12px; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 5px; color: #5c655f; background: transparent; text-align: left; text-decoration: none; font-size: 13px; font-weight: 500; }
+.plays-sidebar-nav { display: grid; gap: 3px; padding: 14px 12px 0; }
+.plays-menu-option { min-height: 43px; padding: 0 12px; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 5px; color: #5c655f; background: transparent; text-align: left; text-decoration: none; font-size: 13px; font-weight: 500; }
 .sidebar-nav-icon { width: 18px; height: 18px; flex: 0 0 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.site-sidebar-nav a:hover, .plays-menu-option:hover { color: #263b32; background: #f3f5f3; }
-.site-sidebar-nav a[aria-current="page"], .plays-menu-option[aria-current="page"] { color: #263b32; background: #edf2ee; box-shadow: inset 3px 0 #3f7657; font-weight: 650; }
-.site-sidebar-nav a[aria-current="page"] .sidebar-nav-icon, .plays-menu-option[aria-current="page"] .sidebar-nav-icon { color: #3f7657; }
-.sidebar-section { margin: 24px 12px 0; padding-top: 18px; border-top: 1px solid #e6e9e6; }
-.sidebar-section > .eyebrow { padding: 0 12px; margin: 0; color: #838d86; font-size: 9px; }
-.sidebar-section .plays-sidebar-nav { padding-top: 10px; }
+.plays-menu-option:hover { color: #263b32; background: #f3f5f3; }
+.plays-menu-option[aria-current="page"] { color: #263b32; background: #edf2ee; box-shadow: inset 3px 0 #3f7657; font-weight: 650; }
+.plays-menu-option[aria-current="page"] .sidebar-nav-icon { color: #3f7657; }
 .plays-menu-option { width: 100%; cursor: pointer; font-family: inherit; }
 @keyframes sidebar-slide-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 @keyframes backdrop-fade-in { from { opacity: 0; } to { opacity: 1; } }

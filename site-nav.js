@@ -55,7 +55,7 @@ function renderSiteLinks(container) {
   }
 }
 
-document.querySelectorAll(".site-nav, .site-sidebar-nav").forEach(renderSiteLinks);
+document.querySelectorAll(".site-nav").forEach(renderSiteLinks);
 document.querySelectorAll("[data-plays-view]").forEach((option) => {
   const iconKind = option.dataset.playsView === "panel-players"
     ? "players"
