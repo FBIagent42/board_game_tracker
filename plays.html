@@ -15,14 +15,36 @@
         <span class="brand-mark" aria-hidden="true">GS</span>
         <span>Game Shelf</span>
       </a>
-      <a class="header-note" href="index.html">Back to collection</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="index.html">Collection</a>
+        <a href="plays.html" aria-current="page">Plays</a>
+      </nav>
+      <span class="header-note">Your play history</span>
     </header>
 
     <main class="plays-page">
       <div class="plays-page-header">
-        <a class="back-button" href="index.html"><span aria-hidden="true">&larr;</span> Collection</a>
+        <button id="plays-menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="plays-sidebar" aria-label="Open plays menu">
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
         <button id="plays-sign-out" class="button-secondary" type="button">Sign out</button>
       </div>
+
+      <button id="plays-sidebar-backdrop" class="plays-sidebar-backdrop" type="button" aria-label="Close plays menu" hidden></button>
+      <aside id="plays-sidebar" class="plays-sidebar" aria-label="Play sections" hidden>
+        <div class="plays-sidebar-heading">
+          <div>
+            <p class="eyebrow">Game night</p>
+            <h2>Play records</h2>
+          </div>
+          <button id="plays-menu-close" class="sidebar-close" type="button" aria-label="Close plays menu">&times;</button>
+        </div>
+        <nav class="plays-sidebar-nav" aria-label="Play information">
+          <button class="plays-menu-option" type="button" data-plays-view="panel-plays" aria-current="page">Plays</button>
+          <button class="plays-menu-option" type="button" data-plays-view="panel-players">Players</button>
+          <button class="plays-menu-option" type="button" data-plays-view="panel-scorecards">Scorecards</button>
+        </nav>
+      </aside>
 
       <section aria-labelledby="plays-title">
         <div class="plays-heading">
@@ -43,19 +65,13 @@
             <article class="stat-card"><span class="stat-label">Scorecards</span><strong id="scorecards-count">0</strong></article>
           </div>
 
-          <div class="plays-tabs" role="tablist" aria-label="Play records">
-            <button class="plays-tab" id="tab-plays" type="button" role="tab" aria-selected="true" aria-controls="panel-plays" tabindex="0">Plays</button>
-            <button class="plays-tab" id="tab-players" type="button" role="tab" aria-selected="false" aria-controls="panel-players" tabindex="-1">Players</button>
-            <button class="plays-tab" id="tab-scorecards" type="button" role="tab" aria-selected="false" aria-controls="panel-scorecards" tabindex="-1">Scorecards</button>
-          </div>
-
-          <section id="panel-plays" role="tabpanel" aria-labelledby="tab-plays">
+          <section id="panel-plays" aria-label="Plays">
             <div id="plays-list" class="plays-list"></div>
           </section>
-          <section id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden>
+          <section id="panel-players" aria-label="Players" hidden>
             <div id="players-list" class="players-list"></div>
           </section>
-          <section id="panel-scorecards" role="tabpanel" aria-labelledby="tab-scorecards" hidden>
+          <section id="panel-scorecards" aria-label="Scorecards" hidden>
             <div id="scorecards-list" class="scorecards-list"></div>
           </section>
         </div>

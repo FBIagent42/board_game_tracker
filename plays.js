@@ -4,8 +4,11 @@ let appUser;
 const loadingMessage = document.querySelector("#plays-loading");
 const errorMessage = document.querySelector("#plays-error");
 const content = document.querySelector("#plays-content");
-const tabs = [...document.querySelectorAll('[role="tab"]')];
-const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+const viewOptions = [...document.querySelectorAll("[data-plays-view]")];
+const panels = [...document.querySelectorAll("#plays-content > section")];
+const menuToggle = document.querySelector("#plays-menu-toggle");
+const sidebar = document.querySelector("#plays-sidebar");
+const sidebarBackdrop = document.querySelector("#plays-sidebar-backdrop");
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -205,26 +208,51 @@ async function loadPageData() {
   renderScorecards(scorecards, playsByScorecardId, gamesById);
 }
 
-function activateTab(tab) {
-  const panelId = tab.getAttribute("aria-controls");
-  tabs.forEach((item) => {
-    const active = item === tab;
-    item.setAttribute("aria-selected", String(active));
-    item.tabIndex = active ? 0 : -1;
+function activateView(option) {
+  const panelId = option.dataset.playsView;
+  viewOptions.forEach((item) => {
+    if (item === option) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
   });
   panels.forEach((panel) => { panel.hidden = panel.id !== panelId; });
 }
 
-tabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => activateTab(tab));
-  tab.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const direction = event.key === "ArrowRight" ? 1 : -1;
-    const next = tabs[(index + direction + tabs.length) % tabs.length];
-    activateTab(next);
-    next.focus();
+function closeSidebar() {
+  sidebar.hidden = true;
+  sidebarBackdrop.hidden = true;
+  menuToggle.setAttribute("aria-expanded", "false");
+  menuToggle.setAttribute("aria-label", "Open plays menu");
+}
+
+menuToggle.addEventListener("click", () => {
+  const opening = sidebar.hidden;
+  sidebar.hidden = !opening;
+  sidebarBackdrop.hidden = !opening;
+  menuToggle.setAttribute("aria-expanded", String(opening));
+  menuToggle.setAttribute("aria-label", opening ? "Close plays menu" : "Open plays menu");
+  if (opening) sidebar.querySelector("[data-plays-view][aria-current='page']")?.focus();
+});
+
+document.querySelector("#plays-menu-close").addEventListener("click", () => {
+  closeSidebar();
+  menuToggle.focus();
+});
+sidebarBackdrop.addEventListener("click", () => {
+  closeSidebar();
+  menuToggle.focus();
+});
+viewOptions.forEach((option) => {
+  option.addEventListener("click", () => {
+    activateView(option);
+    closeSidebar();
+    menuToggle.focus();
   });
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !sidebar.hidden) {
+    closeSidebar();
+    menuToggle.focus();
+  }
 });
 
 document.querySelector("#plays-sign-out").addEventListener("click", async (event) => {

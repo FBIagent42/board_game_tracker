@@ -24,6 +24,11 @@ button { cursor: pointer; }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: -.03em; }
 .brand-mark { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 11px; color: #fff; background: var(--green); font-size: 12px; letter-spacing: -.04em; }
 .header-note, footer { color: var(--muted); font-size: 12px; }
+.site-nav { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+.site-nav a { padding: 9px 12px; border-radius: 7px; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; }
+.site-nav a:hover { color: var(--green-dark); background: #eef0e9; }
+.site-nav a[aria-current="page"] { color: var(--green-dark); background: #e8ede6; }
+.site-header .header-note { margin-left: clamp(12px, 2.5vw, 32px); text-decoration: none; }
 
 main { width: min(1120px, calc(100% - 44px)); min-height: calc(100vh - 142px); margin: 0 auto; }
 .login-view { min-height: 630px; display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: clamp(44px, 10vw, 132px); padding: 70px 2vw 92px; }
@@ -69,8 +74,6 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .button-primary span { font-size: 18px; font-weight: 400; }
 .button-secondary { padding: 10px 15px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); font-size: 12px; font-weight: 600; }
 .button-secondary:hover { border-color: var(--green); color: var(--green); }
-.plays-link { display: inline-flex; align-items: center; text-decoration: none; }
-.site-header .header-note { text-decoration: none; }
 .button-secondary:disabled, .button-primary:disabled { opacity: .65; cursor: wait; }
 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 34px; }
 .stat-card { min-height: 102px; padding: 20px 22px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
@@ -152,14 +155,27 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .plays-page { padding: 42px 0 80px; }
 .plays-page-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 35px; }
 .plays-page-header .back-button { margin: 0; }
+.menu-toggle { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--green-dark); background: var(--surface); }
+.menu-toggle:hover, .menu-toggle[aria-expanded="true"] { border-color: var(--green); background: #edf1eb; }
+.menu-icon { width: 18px; display: grid; gap: 4px; }
+.menu-icon span { height: 2px; border-radius: 2px; background: currentColor; }
+.plays-sidebar-backdrop { position: fixed; z-index: 30; inset: 0; width: 100%; height: 100%; border: 0; background: rgba(25,34,28,.38); animation: backdrop-fade-in .18s ease-out; }
+.plays-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: min(300px, calc(100vw - 48px)); padding: 28px 20px; border-right: 1px solid var(--line); background: var(--surface); box-shadow: 18px 0 48px rgba(25,34,28,.16); animation: sidebar-slide-in .22s ease-out; }
+.plays-sidebar-heading { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.plays-sidebar-heading .eyebrow { margin-bottom: 7px; font-size: 9px; }
+.plays-sidebar-heading h2 { margin: 0; font: 600 22px 'Playfair Display', Georgia, serif; }
+.sidebar-close { width: 32px; height: 32px; border: 0; border-radius: 6px; color: var(--muted); background: transparent; font-size: 23px; line-height: 1; }
+.sidebar-close:hover { color: var(--ink); background: #efefe9; }
+.plays-sidebar-nav { display: grid; gap: 5px; padding-top: 16px; }
+.plays-menu-option { min-height: 43px; padding: 0 12px; border: 0; border-radius: 7px; color: var(--muted); background: transparent; text-align: left; font-size: 13px; font-weight: 600; }
+.plays-menu-option:hover { color: var(--green-dark); background: #f0f2ec; }
+.plays-menu-option[aria-current="page"] { color: var(--green-dark); background: #e6ede6; box-shadow: inset 3px 0 var(--green); }
+@keyframes sidebar-slide-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes backdrop-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .plays-heading { margin-bottom: 28px; }
 .plays-heading h1 { margin: 0 0 9px; font: 700 clamp(38px, 5vw, 54px)/1.1 'Playfair Display', Georgia, serif; letter-spacing: -.04em; }
 .plays-heading .intro { font-size: 14px; }
 .plays-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 28px; }
-.plays-tabs { display: flex; gap: 7px; padding-bottom: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
-.plays-tab { min-height: 38px; padding: 0 14px; border: 1px solid transparent; border-radius: 7px; color: var(--muted); background: transparent; font-size: 12px; font-weight: 600; }
-.plays-tab:hover { color: var(--green-dark); background: #ebeee9; }
-.plays-tab[aria-selected="true"] { border-color: #d8e1d8; color: var(--green-dark); background: #e9efe9; }
 .plays-list, .players-list, .scorecards-list { display: grid; gap: 14px; }
 .play-card, .player-card, .scorecard-card { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .play-card-heading { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
@@ -193,6 +209,9 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 }
 @media (max-width: 620px) {
   .header-note { display: none; }
+  .site-header { height: 68px; padding: 0 16px; }
+  .site-nav { gap: 1px; }
+  .site-nav a { padding: 8px 9px; font-size: 11px; }
   main { width: min(100% - 32px, 500px); }
   .login-view { min-height: auto; grid-template-columns: 1fr; gap: 34px; padding: 70px 0; }
   .login-copy h1 { font-size: 46px; }
@@ -204,7 +223,6 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .heading-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; }
   .bgg-connection-status { flex: 1 0 100%; }
   .button-secondary { flex: 0 0 auto; }
-  .plays-link { text-decoration: none; }
   .stats-row { gap: 8px; }
   .stat-card { min-height: 85px; padding: 14px 12px; }
   .stat-label { font-size: 9px; }
@@ -230,8 +248,6 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .plays-page { padding: 30px 0 60px; }
   .plays-page-header { margin-bottom: 30px; }
   .plays-stats { gap: 8px; }
-  .plays-tabs { gap: 3px; }
-  .plays-tab { flex: 1; padding: 0 7px; font-size: 10px; }
   .play-card, .player-card, .scorecard-card { padding: 15px; }
   .play-card-heading h2, .scorecard-card h2 { font-size: 17px; }
   .player-card { align-items: flex-start; }
