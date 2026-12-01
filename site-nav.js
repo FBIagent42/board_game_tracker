@@ -81,7 +81,7 @@ siteMenuToggle.addEventListener("click", () => {
   setSiteSidebarOpen(siteSidebar.hidden);
 });
 
-siteMenuClose.addEventListener("click", () => setSiteSidebarOpen(false, true));
+siteMenuClose?.addEventListener("click", () => setSiteSidebarOpen(false, true));
 siteSidebarBackdrop.addEventListener("click", () => setSiteSidebarOpen(false, true));
 
 document.addEventListener("keydown", (event) => {
