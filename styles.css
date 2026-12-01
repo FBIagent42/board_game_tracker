@@ -69,6 +69,8 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .button-primary span { font-size: 18px; font-weight: 400; }
 .button-secondary { padding: 10px 15px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); font-size: 12px; font-weight: 600; }
 .button-secondary:hover { border-color: var(--green); color: var(--green); }
+.plays-link { display: inline-flex; align-items: center; text-decoration: none; }
+.site-header .header-note { text-decoration: none; }
 .button-secondary:disabled, .button-primary:disabled { opacity: .65; cursor: wait; }
 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 34px; }
 .stat-card { min-height: 102px; padding: 20px 22px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
@@ -147,6 +149,43 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .bgg-id { position: absolute; left: 10px; bottom: 10px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.4); border-radius: 20px; color: #fff; background: rgba(31,43,35,.78); font-size: 9px; }
 footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); }
 
+.plays-page { padding: 42px 0 80px; }
+.plays-page-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 35px; }
+.plays-page-header .back-button { margin: 0; }
+.plays-heading { margin-bottom: 28px; }
+.plays-heading h1 { margin: 0 0 9px; font: 700 clamp(38px, 5vw, 54px)/1.1 'Playfair Display', Georgia, serif; letter-spacing: -.04em; }
+.plays-heading .intro { font-size: 14px; }
+.plays-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 28px; }
+.plays-tabs { display: flex; gap: 7px; padding-bottom: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.plays-tab { min-height: 38px; padding: 0 14px; border: 1px solid transparent; border-radius: 7px; color: var(--muted); background: transparent; font-size: 12px; font-weight: 600; }
+.plays-tab:hover { color: var(--green-dark); background: #ebeee9; }
+.plays-tab[aria-selected="true"] { border-color: #d8e1d8; color: var(--green-dark); background: #e9efe9; }
+.plays-list, .players-list, .scorecards-list { display: grid; gap: 14px; }
+.play-card, .player-card, .scorecard-card { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.play-card-heading { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.play-card-heading h2, .scorecard-card h2 { margin: 0; font: 600 20px 'Playfair Display', Georgia, serif; }
+.play-date { margin: 0 0 6px; color: var(--orange); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.play-card-meta { color: var(--muted); font-size: 11px; }
+.results-list { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
+.result-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 11px; border-radius: 7px; background: #f5f5ef; font-size: 12px; }
+.result-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.winner-badge { padding: 3px 6px; border-radius: 20px; color: #31583f; background: #e1eee3; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.result-score { color: var(--muted); font-variant-numeric: tabular-nums; }
+.scorecard-inline { margin-top: 14px; color: var(--green-dark); font-size: 11px; }
+.scorecard-inline summary { cursor: pointer; font-weight: 600; }
+.scorecard-json { max-height: 340px; overflow: auto; margin: 10px 0 0; padding: 13px; border-radius: 7px; color: #e8eee7; background: #26372d; font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.player-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.player-card h2 { margin: 0 0 4px; font: 600 18px 'Playfair Display', Georgia, serif; }
+.player-card p { margin: 0; color: var(--muted); font-size: 11px; }
+.player-stats { display: flex; gap: 20px; color: var(--muted); font-size: 11px; text-align: right; }
+.player-stats strong { display: block; color: var(--ink); font: 600 18px 'Playfair Display', Georgia, serif; }
+.scorecard-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 10px; }
+.scorecard-card .scorecard-json { margin-bottom: 0; }
+.plays-empty { padding: 48px 20px; border: 1px dashed #d7d9d0; border-radius: 12px; color: var(--muted); background: rgba(255,254,250,.56); text-align: center; }
+.plays-empty h2 { margin: 0 0 8px; color: var(--ink); font: 600 21px 'Playfair Display', Georgia, serif; }
+.plays-empty p { margin: 0; font-size: 12px; line-height: 1.6; }
+.plays-error { padding: 18px; border: 1px solid #edcbc5; border-radius: 9px; color: #8d3028; background: #fff4f1; font-size: 13px; }
+
 @media (max-width: 850px) {
   .login-view { gap: 40px; }
   .game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -165,6 +204,7 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .heading-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; }
   .bgg-connection-status { flex: 1 0 100%; }
   .button-secondary { flex: 0 0 auto; }
+  .plays-link { text-decoration: none; }
   .stats-row { gap: 8px; }
   .stat-card { min-height: 85px; padding: 14px 12px; }
   .stat-label { font-size: 9px; }
@@ -187,4 +227,13 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .catalog-search { height: 52px; padding: 0 12px; }
   .catalog-search input { font-size: 13px; }
   .search-shortcut { display: none; }
+  .plays-page { padding: 30px 0 60px; }
+  .plays-page-header { margin-bottom: 30px; }
+  .plays-stats { gap: 8px; }
+  .plays-tabs { gap: 3px; }
+  .plays-tab { flex: 1; padding: 0 7px; font-size: 10px; }
+  .play-card, .player-card, .scorecard-card { padding: 15px; }
+  .play-card-heading h2, .scorecard-card h2 { font-size: 17px; }
+  .player-card { align-items: flex-start; }
+  .player-stats { gap: 10px; font-size: 9px; }
 }

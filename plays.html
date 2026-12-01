@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f3ef" />
+    <meta name="description" content="Review your plays, players, and scorecards." />
+    <title>Plays - Game Shelf</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="plays.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="Game Shelf collection">
+        <span class="brand-mark" aria-hidden="true">GS</span>
+        <span>Game Shelf</span>
+      </a>
+      <a class="header-note" href="index.html">Back to collection</a>
+    </header>
+
+    <main class="plays-page">
+      <div class="plays-page-header">
+        <a class="back-button" href="index.html"><span aria-hidden="true">&larr;</span> Collection</a>
+        <button id="plays-sign-out" class="button-secondary" type="button">Sign out</button>
+      </div>
+
+      <section aria-labelledby="plays-title">
+        <div class="plays-heading">
+          <p class="eyebrow">Game night history</p>
+          <h1 id="plays-title">Plays, players &amp; scorecards</h1>
+          <p id="plays-welcome" class="intro">Your recorded game history and the people around the table.</p>
+        </div>
+
+        <div id="plays-loading" class="plays-empty" role="status">
+          <p>Loading your play history...</p>
+        </div>
+        <div id="plays-error" class="plays-error" role="alert" hidden></div>
+
+        <div id="plays-content" hidden>
+          <div class="plays-stats" aria-label="Play history summary">
+            <article class="stat-card"><span class="stat-label">Recorded plays</span><strong id="plays-count">0</strong></article>
+            <article class="stat-card"><span class="stat-label">Players in your roster</span><strong id="players-count">0</strong></article>
+            <article class="stat-card"><span class="stat-label">Scorecards</span><strong id="scorecards-count">0</strong></article>
+          </div>
+
+          <div class="plays-tabs" role="tablist" aria-label="Play records">
+            <button class="plays-tab" id="tab-plays" type="button" role="tab" aria-selected="true" aria-controls="panel-plays" tabindex="0">Plays</button>
+            <button class="plays-tab" id="tab-players" type="button" role="tab" aria-selected="false" aria-controls="panel-players" tabindex="-1">Players</button>
+            <button class="plays-tab" id="tab-scorecards" type="button" role="tab" aria-selected="false" aria-controls="panel-scorecards" tabindex="-1">Scorecards</button>
+          </div>
+
+          <section id="panel-plays" role="tabpanel" aria-labelledby="tab-plays">
+            <div id="plays-list" class="plays-list"></div>
+          </section>
+          <section id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden>
+            <div id="players-list" class="players-list"></div>
+          </section>
+          <section id="panel-scorecards" role="tabpanel" aria-labelledby="tab-scorecards" hidden>
+            <div id="scorecards-list" class="scorecards-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer><span>Game Shelf</span><span>Game reference data: <a href="https://boardgamegeek.com/" target="_blank" rel="noreferrer">BoardGameGeek</a></span></footer>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  </body>
+</html>
