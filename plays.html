@@ -7,44 +7,42 @@
     <meta name="description" content="Review your plays, players, and scorecards." />
     <title>Plays - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="site-nav.js" defer></script>
     <script src="plays.js" defer></script>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="Game Shelf collection">
-        <span class="brand-mark" aria-hidden="true">GS</span>
-        <span>Game Shelf</span>
-      </a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="index.html">Collection</a>
-        <a href="plays.html" aria-current="page">Plays</a>
-      </nav>
-      <span class="header-note">Your play history</span>
-    </header>
-
-    <main class="plays-page">
-      <div class="plays-page-header">
-        <button id="plays-menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="plays-sidebar" aria-label="Open plays menu">
+      <div class="header-brand-group">
+        <button id="site-menu-toggle" class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-sidebar" aria-label="Open navigation menu">
           <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>
-        <button id="plays-sign-out" class="button-secondary" type="button">Sign out</button>
+        <a class="brand" href="collection.html" aria-label="Game Shelf collection"><span class="brand-mark" aria-hidden="true">GS</span><span>Game Shelf</span></a>
       </div>
+      <nav class="site-nav" aria-label="Main navigation"></nav>
+      <span class="header-note">Your games, game nights, and scores</span>
+    </header>
 
-      <button id="plays-sidebar-backdrop" class="plays-sidebar-backdrop" type="button" aria-label="Close plays menu" hidden></button>
-      <aside id="plays-sidebar" class="plays-sidebar" aria-label="Play sections" hidden>
-        <div class="plays-sidebar-heading">
-          <div>
-            <p class="eyebrow">Game night</p>
-            <h2>Play records</h2>
-          </div>
-          <button id="plays-menu-close" class="sidebar-close" type="button" aria-label="Close plays menu">&times;</button>
-        </div>
+    <button id="site-sidebar-backdrop" class="site-sidebar-backdrop" type="button" aria-label="Close navigation menu" hidden></button>
+    <aside id="site-sidebar" class="site-sidebar" aria-label="Site navigation" hidden>
+      <div class="site-sidebar-heading">
+        <div><p class="eyebrow">Game Shelf</p><h2>Navigate</h2></div>
+        <button id="site-menu-close" class="sidebar-close" type="button" aria-label="Close navigation menu">&times;</button>
+      </div>
+      <nav class="site-sidebar-nav" aria-label="Pages"></nav>
+      <div class="sidebar-section">
+        <p class="eyebrow">On this page</p>
         <nav class="plays-sidebar-nav" aria-label="Play information">
           <button class="plays-menu-option" type="button" data-plays-view="panel-plays" aria-current="page">Plays</button>
           <button class="plays-menu-option" type="button" data-plays-view="panel-players">Players</button>
           <button class="plays-menu-option" type="button" data-plays-view="panel-scorecards">Scorecards</button>
         </nav>
-      </aside>
+      </div>
+    </aside>
+
+    <main class="plays-page">
+      <div class="plays-page-header">
+        <button id="plays-sign-out" class="button-secondary" type="button">Sign out</button>
+      </div>
 
       <section aria-labelledby="plays-title">
         <div class="plays-heading">

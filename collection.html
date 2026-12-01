@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f3ef" />
+    <meta name="description" content="Browse your board game collection." />
+    <title>Collection - Game Shelf</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="site-nav.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-brand-group">
+        <button id="site-menu-toggle" class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-sidebar" aria-label="Open navigation menu">
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+        <a class="brand" href="collection.html" aria-label="Game Shelf collection"><span class="brand-mark" aria-hidden="true">GS</span><span>Game Shelf</span></a>
+      </div>
+      <nav class="site-nav" aria-label="Main navigation"></nav>
+      <span class="header-note">Your games, game nights, and scores</span>
+    </header>
+    <button id="site-sidebar-backdrop" class="site-sidebar-backdrop" type="button" aria-label="Close navigation menu" hidden></button>
+    <aside id="site-sidebar" class="site-sidebar" aria-label="Site navigation" hidden>
+      <div class="site-sidebar-heading">
+        <div><p class="eyebrow">Game Shelf</p><h2>Navigate</h2></div>
+        <button id="site-menu-close" class="sidebar-close" type="button" aria-label="Close navigation menu">&times;</button>
+      </div>
+      <nav class="site-sidebar-nav" aria-label="Pages"></nav>
+    </aside>
+
+    <main>
+      <section id="collection-view" class="collection-view" aria-labelledby="collection-title" hidden>
+        <div class="collection-heading">
+          <div>
+            <p class="eyebrow">Your library</p>
+            <h1 id="collection-title">Collection</h1>
+            <p id="welcome-user" class="intro"></p>
+          </div>
+          <div class="heading-actions">
+            <span id="bgg-connection-status" class="bgg-connection-status"></span>
+            <button id="connect-bgg" class="button-secondary" type="button">Connect BGG</button>
+            <button id="import-bgg-collection" class="button-secondary" type="button">Import from BGG</button>
+            <button id="open-game-search" class="button-primary" type="button">Add game to collection <span aria-hidden="true">+</span></button>
+            <button id="sign-out" class="button-secondary" type="button">Sign out</button>
+          </div>
+        </div>
+
+        <div class="stats-row" aria-label="Collection summary">
+          <article class="stat-card"><span class="stat-label">Games owned</span><strong id="game-count">—</strong></article>
+          <article class="stat-card"><span class="stat-label">Plays recorded</span><strong id="play-count">—</strong></article>
+          <article class="stat-card"><span class="stat-label">Showing</span><strong id="showing-count">—</strong></article>
+        </div>
+
+        <div class="toolbar">
+          <label class="search-box" for="game-search">
+            <span aria-hidden="true">⌕</span>
+            <input id="game-search" type="search" placeholder="Search your games" />
+          </label>
+          <label class="sort-control" for="game-sort">Sort by
+            <select id="game-sort">
+              <option value="name_asc">Name (A–Z)</option>
+              <option value="name_desc">Name (Z–A)</option>
+              <option value="plays_asc">Fewest plays</option>
+              <option value="plays_desc">Most plays</option>
+              <option value="year_asc">Oldest year</option>
+              <option value="year_desc">Newest year</option>
+            </select>
+          </label>
+          <label class="sort-control" for="collection-expansion-filter">Show
+            <select id="collection-expansion-filter">
+              <option value="all">All games</option>
+              <option value="expansions">Expansions</option>
+              <option value="base">Base games</option>
+            </select>
+          </label>
+          <div class="facet-filter" data-facet-filter="collection">
+            <button class="facet-toggle" type="button" data-facet-toggle aria-expanded="false">
+              Categories &amp; mechanics <span class="facet-selection-count" data-facet-count></span>
+            </button>
+            <div class="facet-popover" data-facet-popover hidden>
+              <label class="facet-search-label">
+                <span class="visually-hidden">Find a category or mechanic</span>
+                <input type="search" data-facet-search placeholder="Type to filter options" autocomplete="off" />
+              </label>
+              <div class="facet-tree" data-facet-tree role="tree"></div>
+              <div class="facet-actions">
+                <span data-facet-summary>No filters selected</span>
+                <button type="button" class="text-button" data-facet-clear>Clear</button>
+              </div>
+              <p class="facet-help">Choose any values within a group. When both groups are used, games must match at least one in each. Games matching more selected values appear first.</p>
+            </div>
+          </div>
+        </div>
+
+        <p id="collection-message" class="message" role="status" hidden></p>
+        <div id="game-grid" class="game-grid" aria-live="polite"></div>
+      </section>
+
+      <section id="game-search-view" class="search-view" aria-labelledby="game-search-title" hidden>
+        <div class="search-heading">
+          <button id="back-to-collection" class="back-button" type="button"><span aria-hidden="true">←</span> Back to collection</button>
+          <p class="eyebrow">Game catalog</p>
+          <h1 id="game-search-title">Find a game</h1>
+          <p class="intro">Search the catalog by game title. Results update as you type. Wait 5 seconds for images to update</p>
+        </div>
+        <label class="catalog-search" for="catalog-query">
+          <span aria-hidden="true">⌕</span>
+          <input id="catalog-query" type="search" placeholder="Try “Catan” or “Wingspan”" autocomplete="off" />
+          <span class="search-shortcut" aria-hidden="true">SEARCH</span>
+        </label>
+        <div class="catalog-toolbar">
+          <label class="sort-control" for="catalog-expansion-filter">Show
+            <select id="catalog-expansion-filter">
+              <option value="all">All games</option>
+              <option value="expansions">Expansions</option>
+              <option value="base">Base games</option>
+            </select>
+          </label>
+          <div class="facet-filter" data-facet-filter="catalog">
+            <button class="facet-toggle" type="button" data-facet-toggle aria-expanded="false">
+              Categories &amp; mechanics <span class="facet-selection-count" data-facet-count></span>
+            </button>
+            <div class="facet-popover" data-facet-popover hidden>
+              <label class="facet-search-label">
+                <span class="visually-hidden">Find a category or mechanic</span>
+                <input type="search" data-facet-search placeholder="Type to filter options" autocomplete="off" />
+              </label>
+              <div class="facet-tree" data-facet-tree role="tree"></div>
+              <div class="facet-actions">
+                <span data-facet-summary>No filters selected</span>
+                <button type="button" class="text-button" data-facet-clear>Clear</button>
+              </div>
+              <p class="facet-help">Choose any values within a group. When both groups are used, games must match at least one in each. Games matching more selected values appear first.</p>
+            </div>
+          </div>
+        </div>
+        <p id="catalog-status" class="message" role="status" aria-live="polite">Start typing to search games.</p>
+        <div id="catalog-results" class="game-grid catalog-grid" aria-live="polite"></div>
+      </section>
+    </main>
+
+  <dialog id="bgg-import-dialog" class="import-dialog">
+    <form id="bgg-connection-form">
+      <p class="eyebrow">BoardGameGeek</p>
+      <h2>Connect your BGG username</h2>
+      <p class="intro">Your collection must be public to import it. Your BGG password is never requested.</p>
+      <label for="bgg-username">BGG username</label>
+      <input id="bgg-username" name="bgg-username" autocomplete="off" required placeholder="Your BoardGameGeek username" />
+      <p id="bgg-import-status" class="message" role="status" aria-live="polite" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-bgg-import" class="button-secondary" type="button">Cancel</button>
+        <button id="save-bgg-username" class="button-primary" type="submit">Save BGG username</button>
+      </div>
+    </form>
+  </dialog>
+
+    <footer><span>Game Shelf</span><span>Game reference data: <a href="https://boardgamegeek.com/" target="_blank" rel="noreferrer">BoardGameGeek</a></span></footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  </body>
+</html>

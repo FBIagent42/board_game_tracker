@@ -6,9 +6,6 @@ const errorMessage = document.querySelector("#plays-error");
 const content = document.querySelector("#plays-content");
 const viewOptions = [...document.querySelectorAll("[data-plays-view]")];
 const panels = [...document.querySelectorAll("#plays-content > section")];
-const menuToggle = document.querySelector("#plays-menu-toggle");
-const sidebar = document.querySelector("#plays-sidebar");
-const sidebarBackdrop = document.querySelector("#plays-sidebar-backdrop");
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -217,42 +214,11 @@ function activateView(option) {
   panels.forEach((panel) => { panel.hidden = panel.id !== panelId; });
 }
 
-function closeSidebar() {
-  sidebar.hidden = true;
-  sidebarBackdrop.hidden = true;
-  menuToggle.setAttribute("aria-expanded", "false");
-  menuToggle.setAttribute("aria-label", "Open plays menu");
-}
-
-menuToggle.addEventListener("click", () => {
-  const opening = sidebar.hidden;
-  sidebar.hidden = !opening;
-  sidebarBackdrop.hidden = !opening;
-  menuToggle.setAttribute("aria-expanded", String(opening));
-  menuToggle.setAttribute("aria-label", opening ? "Close plays menu" : "Open plays menu");
-  if (opening) sidebar.querySelector("[data-plays-view][aria-current='page']")?.focus();
-});
-
-document.querySelector("#plays-menu-close").addEventListener("click", () => {
-  closeSidebar();
-  menuToggle.focus();
-});
-sidebarBackdrop.addEventListener("click", () => {
-  closeSidebar();
-  menuToggle.focus();
-});
 viewOptions.forEach((option) => {
   option.addEventListener("click", () => {
     activateView(option);
-    closeSidebar();
-    menuToggle.focus();
+    window.closeSiteSidebar();
   });
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !sidebar.hidden) {
-    closeSidebar();
-    menuToggle.focus();
-  }
 });
 
 document.querySelector("#plays-sign-out").addEventListener("click", async (event) => {
