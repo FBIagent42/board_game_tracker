@@ -611,9 +611,18 @@ document.addEventListener("click", (event) => {
   document.querySelectorAll("[data-facet-popover]").forEach((popover) => { popover.hidden = true; });
   document.querySelectorAll("[data-facet-toggle]").forEach((toggle) => toggle.setAttribute("aria-expanded", "false"));
 });
-document.querySelector("#sign-out").addEventListener("click", async () => {
-  if (supabaseClient) await supabaseClient.auth.signOut();
-  showLoginView();
+document.querySelector("#sign-out").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "Signing out...";
+  try {
+    if (supabaseClient) await supabaseClient.auth.signOut({ scope: "local" });
+    showLoginView();
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "Sign out";
+    showMessage(collectionMessage, error.message || "Could not sign out.", true);
+  }
 });
 
 document.querySelector("#open-game-search").addEventListener("click", openCatalogSearch);

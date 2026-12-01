@@ -225,15 +225,15 @@ document.querySelector("#plays-sign-out").addEventListener("click", async (event
   const button = event.currentTarget;
   button.disabled = true;
   button.textContent = "Signing out...";
-  const { error } = await supabaseClient.auth.signOut();
-  if (error) {
+  try {
+    await supabaseClient.auth.signOut({ scope: "local" });
+    window.location.replace("index.html");
+  } catch (error) {
     button.disabled = false;
     button.textContent = "Sign out";
     errorMessage.textContent = error.message || "Could not sign out.";
     errorMessage.hidden = false;
-    return;
   }
-  window.location.replace("index.html");
 });
 
 (async function initializePlaysPage() {

@@ -157,28 +157,27 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .plays-page { padding: 42px 0 80px; }
 .plays-page-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 35px; }
 .plays-page-header .back-button { margin: 0; }
-.site-menu-toggle { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border: 1px solid #dfe3da; border-radius: 10px; color: var(--green-dark); background: linear-gradient(180deg, #fffefa, #f0f1e9); box-shadow: 0 2px 5px rgba(38,57,43,.06); transition: border-color .15s, box-shadow .15s, transform .15s; }
-.site-menu-toggle:hover, .site-menu-toggle[aria-expanded="true"] { border-color: #9db19f; box-shadow: 0 4px 12px rgba(38,57,43,.12); }
+.site-menu-toggle { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border: 1px solid #dfe3da; border-radius: 8px; color: var(--green-dark); background: #fffefa; transition: border-color .15s, background .15s, transform .15s; }
+.site-menu-toggle:hover, .site-menu-toggle[aria-expanded="true"] { border-color: #9db19f; background: #f1f5ef; }
 .site-menu-toggle:active { transform: translateY(1px); }
-.menu-icon { width: 18px; display: grid; gap: 4px; }
-.menu-icon span { height: 2px; border-radius: 2px; background: currentColor; }
+.menu-icon { width: 21px; height: 21px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .site-sidebar-backdrop { position: fixed; z-index: 30; inset: 0; width: 100%; height: 100%; border: 0; background: rgba(25,34,28,.38); animation: backdrop-fade-in .18s ease-out; }
-.site-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: min(310px, calc(100vw - 48px)); padding: 30px 22px; border: 1px solid rgba(255,255,255,.8); border-left: 0; border-radius: 0 18px 18px 0; background: linear-gradient(160deg, #fffefa 0%, #fbfbf5 55%, #f1f4ed 100%); box-shadow: 20px 0 58px rgba(25,34,28,.2), inset 0 1px rgba(255,255,255,.95); animation: sidebar-slide-in .22s cubic-bezier(.2,.75,.25,1); }
-.site-sidebar::before { position: absolute; top: 0; right: 0; left: 0; height: 5px; border-radius: 0 18px 0 0; background: linear-gradient(90deg, #355d49, #82a287, #dd8454); content: ""; }
-.site-sidebar-heading { display: flex; justify-content: space-between; align-items: flex-start; padding: 15px 0 18px; border-bottom: 1px solid var(--line); }
-.site-sidebar-heading .eyebrow { margin-bottom: 7px; font-size: 9px; }
-.site-sidebar-heading h2 { margin: 0; font: 600 22px 'Playfair Display', Georgia, serif; }
-.sidebar-close { width: 32px; height: 32px; border: 0; border-radius: 6px; color: var(--muted); background: transparent; font-size: 23px; line-height: 1; }
-.sidebar-close:hover { color: var(--ink); background: #efefe9; }
-.site-sidebar-nav, .plays-sidebar-nav { display: grid; gap: 5px; padding-top: 16px; }
-.site-sidebar-nav a, .plays-menu-option { min-height: 43px; padding: 0 12px; display: flex; align-items: center; border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: transparent; text-align: left; text-decoration: none; font-size: 13px; font-weight: 600; }
-.site-sidebar-nav a:hover { color: var(--green-dark); background: rgba(233,239,233,.75); }
-.site-sidebar-nav a[aria-current="page"] { border-color: #dbe3d8; color: var(--green-dark); background: linear-gradient(180deg, #f8faf5, #e8ede6); box-shadow: 0 2px 7px rgba(39,75,57,.08); }
-.sidebar-section { margin-top: 22px; padding-top: 19px; border-top: 1px solid var(--line); }
-.sidebar-section > .eyebrow { margin: 0; font-size: 9px; }
-.plays-menu-option { width: 100%; cursor: pointer; }
-.plays-menu-option:hover { color: var(--green-dark); background: #f0f2ec; }
-.plays-menu-option[aria-current="page"] { border-color: #dbe3d8; color: var(--green-dark); background: linear-gradient(180deg, #f8faf5, #e8ede6); box-shadow: inset 3px 0 var(--green), 0 2px 7px rgba(39,75,57,.08); }
+.site-sidebar { position: fixed; z-index: 31; inset: 0 auto 0 0; width: min(280px, calc(100vw - 48px)); padding: 0 0 24px; overflow-y: auto; border-right: 1px solid #dfe3e8; background: #fff; box-shadow: 10px 0 34px rgba(23,34,28,.18); animation: sidebar-slide-in .2s ease-out; }
+.site-sidebar-heading { display: flex; justify-content: space-between; align-items: flex-start; padding: 27px 20px 22px; color: #fff; background: #263b32; }
+.site-sidebar-heading .eyebrow { margin-bottom: 7px; color: #b7cfbd; font-size: 9px; }
+.site-sidebar-heading h2 { margin: 0; color: #fff; font: 600 21px 'Playfair Display', Georgia, serif; }
+.sidebar-close { width: 32px; height: 32px; border: 0; border-radius: 6px; color: rgba(255,255,255,.85); background: transparent; font-size: 23px; line-height: 1; }
+.sidebar-close:hover { color: #fff; background: rgba(255,255,255,.12); }
+.site-sidebar-nav, .plays-sidebar-nav { display: grid; gap: 3px; padding: 14px 12px 0; }
+.site-sidebar-nav a, .plays-menu-option { min-height: 43px; padding: 0 12px; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 5px; color: #5c655f; background: transparent; text-align: left; text-decoration: none; font-size: 13px; font-weight: 500; }
+.sidebar-nav-icon { width: 18px; height: 18px; flex: 0 0 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.site-sidebar-nav a:hover, .plays-menu-option:hover { color: #263b32; background: #f3f5f3; }
+.site-sidebar-nav a[aria-current="page"], .plays-menu-option[aria-current="page"] { color: #263b32; background: #edf2ee; box-shadow: inset 3px 0 #3f7657; font-weight: 650; }
+.site-sidebar-nav a[aria-current="page"] .sidebar-nav-icon, .plays-menu-option[aria-current="page"] .sidebar-nav-icon { color: #3f7657; }
+.sidebar-section { margin: 24px 12px 0; padding-top: 18px; border-top: 1px solid #e6e9e6; }
+.sidebar-section > .eyebrow { padding: 0 12px; margin: 0; color: #838d86; font-size: 9px; }
+.sidebar-section .plays-sidebar-nav { padding-top: 10px; }
+.plays-menu-option { width: 100%; cursor: pointer; font-family: inherit; }
 @keyframes sidebar-slide-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 @keyframes backdrop-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .plays-heading { margin-bottom: 28px; }
