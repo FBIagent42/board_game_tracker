@@ -11,4 +11,5 @@
 | 11/27/2026 | Added User authentication, updates to personal collection, and mass collection pull from BGG | 3.0   |
 | 11/28/2026 | Updated Mechanic/Category table and added filter to collection and search | 1.5   |
 | 11/29/2026 | Created schema and relationships for players and plays | 1.0   |
-| **Total** |                           | **[15](#SUM(C1:C11))** |
+| 12/01/2026 | Created plays webpage and sidbar | 1.0   |
+| **Total** |                           | **[16](#SUM(C1:C12))** |
