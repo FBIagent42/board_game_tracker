@@ -140,6 +140,33 @@
       </section>
     </main>
 
+  <dialog id="game-detail-dialog" class="game-detail-dialog" aria-labelledby="game-detail-title">
+    <div class="game-detail-content">
+      <button id="close-game-details" class="game-detail-close" type="button" aria-label="Close game details">&times;</button>
+      <div class="game-detail-heading">
+        <div id="game-detail-cover" class="game-detail-cover"></div>
+        <div class="game-detail-title-block">
+          <p id="game-detail-year" class="game-year"></p>
+          <h2 id="game-detail-title"></h2>
+          <p id="game-detail-type" class="game-detail-type"></p>
+          <a id="game-detail-bgg" href="#" target="_blank" rel="noreferrer">View on BoardGameGeek</a>
+        </div>
+      </div>
+      <p id="game-detail-description" class="game-detail-description"></p>
+      <dl id="game-detail-stats" class="game-detail-stats"></dl>
+      <div class="game-detail-classifications">
+        <section>
+          <h3>Categories</h3>
+          <ul id="game-detail-categories"></ul>
+        </section>
+        <section>
+          <h3>Mechanics</h3>
+          <ul id="game-detail-mechanics"></ul>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="bgg-import-dialog" class="import-dialog">
     <form id="bgg-connection-form">
       <p class="eyebrow">BoardGameGeek</p>

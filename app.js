@@ -16,6 +16,7 @@ const saveBggButton = document.querySelector("#save-bgg-username");
 const importBggButton = document.querySelector("#import-bgg-collection");
 const bggUsernameInput = document.querySelector("#bgg-username");
 const bggConnectionStatus = document.querySelector("#bgg-connection-status");
+const gameDetailDialog = document.querySelector("#game-detail-dialog");
 
 let supabaseUrl;
 let anonKey;
@@ -194,7 +195,7 @@ function showMessage(element, text, isError = false) {
 
 async function loadCollection() {
   const rows = await supabaseGet("user_collection", {
-    select: "game_id,numplays,own,date_added,game:game(name,year_published,min_players,max_players,manufacturer_playtime,image_url,is_expansion)",
+    select: "game_id,numplays,own,date_added,game:game(name,description,year_published,game_weight,avg_rating,bayes_avg_rating,min_players,max_players,community_age_rec,best_players,manufacturer_playtime,community_min_playtime,community_max_playtime,manufacturer_age_rec,image_url,bgg_url,is_expansion)",
     user_id: `eq.${currentUser.user_id}`,
     own: "eq.true",
   });
@@ -517,7 +518,7 @@ function renderCollection() {
       : "Player count not listed";
     const duration = game.manufacturer_playtime ? `${game.manufacturer_playtime} min` : "Time not listed";
     const year = game.year_published || "Year unknown";
-    return `<article class="game-card">
+    return `<article class="game-card" role="button" tabindex="0" data-game-id="${Number(game.id)}" aria-label="View details for ${escapeHtml(game.name)}">
       <div class="game-cover">${image}<span class="play-badge">${game.plays} ${game.plays === 1 ? "play" : "plays"}</span></div>
       <div class="game-info">
         <p class="game-year">${year}</p>
@@ -527,6 +528,100 @@ function renderCollection() {
     </article>`;
   }).join("");
 }
+
+function detailTextElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.textContent = String(text);
+  return element;
+}
+
+function showGameDetails(game) {
+  if (!game || !gameDetailDialog) return;
+  const classifications = collectionClassifications.get(Number(game.id)) || { categories: [], mechanics: [] };
+  const cover = document.querySelector("#game-detail-cover");
+  cover.replaceChildren();
+  if (game.image_url) {
+    const image = document.createElement("img");
+    image.src = game.image_url;
+    image.alt = `${game.name} cover`;
+    cover.append(image);
+  } else {
+    cover.append(detailTextElement("span", "cover-placeholder", "🎲"));
+  }
+
+  document.querySelector("#game-detail-title").textContent = game.name;
+  document.querySelector("#game-detail-year").textContent = game.year_published ? `Released ${game.year_published}` : "Release year not listed";
+  document.querySelector("#game-detail-type").textContent = game.is_expansion === true
+    ? "Expansion"
+    : game.is_expansion === false ? "Base game" : "Game type not listed";
+  document.querySelector("#game-detail-description").textContent = game.description || "No description is available for this game yet.";
+
+  const bggLink = document.querySelector("#game-detail-bgg");
+  bggLink.href = game.bgg_url || `https://boardgamegeek.com/boardgame/${Number(game.id)}`;
+
+  const playerCount = game.min_players && game.max_players
+    ? `${game.min_players}–${game.max_players} players`
+    : game.min_players ? `${game.min_players}+ players` : game.max_players ? `Up to ${game.max_players} players` : "Not listed";
+  const playTimes = [];
+  if (game.manufacturer_playtime) playTimes.push(`${game.manufacturer_playtime} min listed by publisher`);
+  if (game.community_min_playtime || game.community_max_playtime) {
+    const min = game.community_min_playtime || game.community_max_playtime;
+    const max = game.community_max_playtime || game.community_min_playtime;
+    playTimes.push(min === max ? `${min} min community estimate` : `${min}–${max} min community estimate`);
+  }
+  const rating = game.avg_rating ? `${Number(game.avg_rating).toFixed(2)} / 10` : "Not rated";
+  const bayesRating = game.bayes_avg_rating ? `${Number(game.bayes_avg_rating).toFixed(2)} / 10` : "Not listed";
+  const weight = game.game_weight ? `${Number(game.game_weight).toFixed(2)} / 5` : "Not listed";
+  const age = game.manufacturer_age_rec
+    ? `${game.manufacturer_age_rec}+ (publisher)`
+    : game.community_age_rec ? `${game.community_age_rec}+ (community)` : "Not listed";
+  const statRows = [
+    ["Players", playerCount],
+    ["Play time", playTimes.length ? playTimes.join("; ") : "Not listed"],
+    ["Recommended age", age],
+    ["Best with", game.best_players || "Not listed"],
+    ["Community rating", rating],
+    ["BGG rating", bayesRating],
+    ["Complexity", weight],
+    ["Plays in your collection", `${Number(game.plays || 0)}`],
+  ];
+  const stats = document.querySelector("#game-detail-stats");
+  stats.replaceChildren();
+  for (const [label, value] of statRows) {
+    stats.append(detailTextElement("dt", "", label), detailTextElement("dd", "", value));
+  }
+
+  for (const [id, items] of [
+    ["#game-detail-categories", classifications.categories],
+    ["#game-detail-mechanics", classifications.mechanics],
+  ]) {
+    const list = document.querySelector(id);
+    list.replaceChildren();
+    if (items.length) {
+      for (const item of items) list.append(detailTextElement("li", "", item));
+    } else {
+      list.append(detailTextElement("li", "classification-empty", "No data yet"));
+    }
+  }
+  gameDetailDialog.showModal();
+}
+
+grid.addEventListener("click", (event) => {
+  const card = event.target.closest("[data-game-id]");
+  if (card) showGameDetails(games.find((game) => Number(game.id) === Number(card.dataset.gameId)));
+});
+grid.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const card = event.target.closest("[data-game-id]");
+  if (!card) return;
+  event.preventDefault();
+  showGameDetails(games.find((game) => Number(game.id) === Number(card.dataset.gameId)));
+});
+document.querySelector("#close-game-details").addEventListener("click", () => gameDetailDialog.close());
+gameDetailDialog.addEventListener("click", (event) => {
+  if (event.target === gameDetailDialog) gameDetailDialog.close();
+});
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({

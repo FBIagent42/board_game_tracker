@@ -126,7 +126,7 @@ function renderPlayers(players, resultsByPlayerId) {
     const stats = resultsByPlayerId.get(Number(player.player_id)) || { plays: 0, wins: 0 };
     const card = node("article", "player-card");
     const identity = node("div");
-    identity.append(node("h2", "", player.name), node("p", "", "Player in your roster"));
+    identity.append(node("h2", "", player.name));
     const summary = node("div", "player-stats");
     const playCount = node("span");
     playCount.append(node("strong", "", stats.plays), document.createTextNode("Plays"));
