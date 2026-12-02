@@ -1,5 +1,6 @@
 let supabaseClient;
 let appUser;
+let profileUserId;
 
 const loadingMessage = document.querySelector("#plays-loading");
 const errorMessage = document.querySelector("#plays-error");
@@ -115,7 +116,13 @@ function renderPlayers(players, resultsByPlayerId) {
     return;
   }
 
-  for (const player of players) {
+  const orderedPlayers = [...players].sort((a, b) => {
+    const aPlays = resultsByPlayerId.get(Number(a.player_id))?.plays || 0;
+    const bPlays = resultsByPlayerId.get(Number(b.player_id))?.plays || 0;
+    return bPlays - aPlays || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  });
+
+  for (const player of orderedPlayers) {
     const stats = resultsByPlayerId.get(Number(player.player_id)) || { plays: 0, wins: 0 };
     const card = node("article", "player-card");
     const identity = node("div");
@@ -165,6 +172,7 @@ async function loadPageData() {
   if (!profileResponse.data) throw new Error("Your Game Shelf profile could not be found. Return to the collection and sign in again.");
 
   const userId = profileResponse.data.user_id;
+  profileUserId = userId;
   document.querySelector("#plays-welcome").textContent = `Your play history, players, and scorecards, ${profileResponse.data.username}.`;
 
   const [plays, players, scorecards, results] = await Promise.all([
@@ -233,6 +241,40 @@ document.querySelector("#plays-sign-out").addEventListener("click", async (event
     button.textContent = "Sign out";
     errorMessage.textContent = error.message || "Could not sign out.";
     errorMessage.hidden = false;
+  }
+});
+
+document.querySelector("#add-player").addEventListener("click", async (event) => {
+  const name = window.prompt("Enter the player's name:");
+  if (name === null) return;
+  const trimmedName = name.trim();
+  if (!trimmedName) {
+    const message = document.querySelector("#players-message");
+    message.textContent = "Enter a name to add a player.";
+    message.classList.add("error");
+    message.hidden = false;
+    return;
+  }
+
+  const button = event.currentTarget;
+  const message = document.querySelector("#players-message");
+  button.disabled = true;
+  button.textContent = "Adding…";
+  message.classList.remove("error");
+  message.hidden = true;
+  try {
+    const { error } = await supabaseClient.from("player").insert({ user_id: profileUserId, name: trimmedName });
+    if (error) throw error;
+    await loadPageData();
+    message.textContent = `${trimmedName} was added to your players.`;
+    message.hidden = false;
+  } catch (error) {
+    message.textContent = error.message || "Could not add the player.";
+    message.classList.add("error");
+    message.hidden = false;
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Add player <span aria-hidden="true">+</span>';
   }
 });
 

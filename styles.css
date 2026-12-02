@@ -186,6 +186,10 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .plays-heading { margin-bottom: 28px; }
 .plays-heading h1 { margin: 0 0 9px; font: 700 clamp(38px, 5vw, 54px)/1.1 'Playfair Display', Georgia, serif; letter-spacing: -.04em; }
 .plays-heading .intro { font-size: 14px; }
+.players-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0 0 18px; }
+.players-heading h2 { margin: 0 0 5px; font: 600 24px 'Playfair Display', Georgia, serif; }
+.players-heading .intro { margin: 0; color: var(--muted); font-size: 12px; }
+#players-message { margin: 0 0 14px; }
 .plays-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 28px; }
 .plays-list, .players-list, .scorecards-list { display: grid; gap: 14px; }
 .play-card, .player-card, .scorecard-card { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
@@ -269,6 +273,7 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .play-card-heading h2, .scorecard-card h2 { font-size: 17px; }
   .player-card { align-items: flex-start; }
   .player-stats { gap: 10px; font-size: 9px; }
+  .players-heading { align-items: flex-start; }
 }
 
 @media (max-width: 430px) {
