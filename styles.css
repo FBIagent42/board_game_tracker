@@ -236,6 +236,21 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .player-stats strong { display: block; color: var(--ink); font: 600 18px 'Playfair Display', Georgia, serif; }
 .scorecard-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 10px; }
 .scorecard-card .scorecard-json { margin-bottom: 0; }
+.scorecards-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.scorecards-heading h2 { margin: 0 0 5px; font: 600 24px 'Playfair Display', Georgia, serif; }
+.scorecards-heading .intro { max-width: 620px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.scorecard-template-form { margin: 0 0 18px; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.scorecard-form-fields { display: grid; grid-template-columns: 1.2fr .6fr 1fr; gap: 14px; }
+.scorecard-form-fields label { display: grid; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.scorecard-form-fields input, .scorecard-form-fields select, .scorecard-row-fields input { width: 100%; min-width: 0; height: 42px; padding: 0 11px; border: 1px solid #d8dbd3; border-radius: 7px; color: var(--ink); background: #fff; font-size: 12px; }
+.scorecard-row-fieldset { margin: 18px 0 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.scorecard-row-fieldset legend { padding: 0 6px; color: var(--ink); font-size: 12px; font-weight: 700; }
+.scorecard-row-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; }
+.scorecard-row-label { display: grid; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 600; }
+.scorecard-form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 16px; }
+.scorecard-template-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding-left: 22px; margin: 0; color: var(--green-dark); font-size: 12px; }
+.scorecard-template-rows li { padding: 4px 0; }
+#scorecards-message { margin: 0 0 14px; }
 .plays-empty { padding: 48px 20px; border: 1px dashed #d7d9d0; border-radius: 12px; color: var(--muted); background: rgba(255,254,250,.56); text-align: center; }
 .plays-empty h2 { margin: 0 0 8px; color: var(--ink); font: 600 21px 'Playfair Display', Georgia, serif; }
 .plays-empty p { margin: 0; font-size: 12px; line-height: 1.6; }
@@ -304,6 +319,9 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .player-card { align-items: flex-start; }
   .player-stats { gap: 10px; font-size: 9px; }
   .players-heading { align-items: flex-start; }
+  .scorecards-heading { align-items: flex-start; }
+  .scorecard-form-fields, .scorecard-row-fields, .scorecard-template-rows { grid-template-columns: 1fr; }
+  .scorecard-template-form { padding: 16px; }
 }
 
 @media (max-width: 430px) {

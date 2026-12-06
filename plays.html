@@ -71,6 +71,38 @@
             <div id="players-list" class="players-list"></div>
           </section>
           <section id="panel-scorecards" aria-label="Scorecards" hidden>
+            <div class="scorecards-heading">
+              <div>
+                <h2>Scorecard templates</h2>
+                <p class="intro">Set the scoring rows and how a winner is determined. Player columns will be created when you record a play.</p>
+              </div>
+              <button id="create-scorecard-template" class="button-primary" type="button">Create template <span aria-hidden="true">+</span></button>
+            </div>
+            <p id="scorecards-message" class="message" role="status" hidden></p>
+            <form id="scorecard-template-form" class="scorecard-template-form" hidden>
+              <div class="scorecard-form-fields">
+                <label>Template name
+                  <input id="scorecard-template-name" name="template-name" type="text" maxlength="80" required placeholder="For example, Catan" />
+                </label>
+                <label>Number of scoring rows
+                  <input id="scorecard-row-count" name="row-count" type="number" min="1" max="20" value="3" required />
+                </label>
+                <label>Winner
+                  <select id="scorecard-winner-rule" name="winner-rule">
+                    <option value="highest">Highest score wins</option>
+                    <option value="lowest">Lowest score wins</option>
+                  </select>
+                </label>
+              </div>
+              <fieldset class="scorecard-row-fieldset">
+                <legend>Scoring row names</legend>
+                <div id="scorecard-row-fields" class="scorecard-row-fields"></div>
+              </fieldset>
+              <div class="scorecard-form-actions">
+                <button id="cancel-scorecard-template" class="button-secondary" type="button">Cancel</button>
+                <button id="save-scorecard-template" class="button-primary" type="submit">Save template</button>
+              </div>
+            </form>
             <div id="scorecards-list" class="scorecards-list"></div>
           </section>
         </div>

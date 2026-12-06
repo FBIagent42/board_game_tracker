@@ -138,28 +138,68 @@ function renderPlayers(players, resultsByPlayerId) {
   }
 }
 
-function renderScorecards(scorecards, playsByScorecardId, gamesById) {
+function renderScorecards(scorecards) {
   const list = document.querySelector("#scorecards-list");
   list.replaceChildren();
   if (!scorecards.length) {
-    list.append(emptyState("No scorecards yet", "Each saved scorecard will be shown here with the game and play it belongs to."));
+    list.append(emptyState("No scorecard templates yet", "Create a template with the scoring rows and winner rule you want to use for a play."));
     return;
   }
 
   for (const scorecard of scorecards) {
     const card = node("article", "scorecard-card");
-    const heading = node("div", "scorecard-card-heading");
-    const play = playsByScorecardId.get(Number(scorecard.scorecard_id));
-    const game = play ? gamesById.get(Number(play.game_id)) : null;
+    const definition = scorecard.scorecard || {};
+    const header = node("div", "scorecard-card-heading");
     const titleBlock = node("div");
     titleBlock.append(
-      node("p", "play-date", play ? formatDate(play.played_at) : formatDate(scorecard.created_at)),
-      node("h2", "", game?.name || "Scorecard"),
+      node("p", "play-date", `Created ${formatDate(scorecard.created_at)}`),
+      node("h2", "", definition.name || "Scorecard template"),
     );
-    heading.append(titleBlock);
-    card.append(heading, scorecardPre(scorecard.scorecard));
+    const ruleText = definition.winner === "lowest"
+      ? "Lowest score wins"
+      : definition.winner === "highest" ? "Highest score wins" : "Winner rule not set";
+    header.append(titleBlock, node("span", "play-card-meta", ruleText));
+    card.append(header);
+
+    const rows = Array.isArray(definition.rows) ? definition.rows : [];
+    if (rows.length) {
+      const table = node("ol", "scorecard-template-rows");
+      for (const row of rows) table.append(node("li", "", row.name || row.label || "Scoring row"));
+      card.append(table);
+    } else {
+      card.append(node("p", "message", "This saved scorecard does not have configured scoring rows yet."));
+    }
     list.append(card);
   }
+}
+
+function renderScorecardRowInputs(count, previousNames = []) {
+  const container = document.querySelector("#scorecard-row-fields");
+  container.replaceChildren();
+  for (let index = 0; index < count; index += 1) {
+    const label = node("label", "scorecard-row-label", `Row ${index + 1}`);
+    const input = node("input");
+    input.type = "text";
+    input.name = "score-row-name";
+    input.maxLength = 80;
+    input.required = true;
+    input.placeholder = `Scoring option ${index + 1}`;
+    input.value = previousNames[index] || `Round ${index + 1}`;
+    label.append(input);
+    container.append(label);
+  }
+}
+
+function openScorecardTemplateForm() {
+  const form = document.querySelector("#scorecard-template-form");
+  const rowCount = document.querySelector("#scorecard-row-count");
+  rowCount.value = "3";
+  document.querySelector("#scorecard-template-name").value = "";
+  document.querySelector("#scorecard-winner-rule").value = "highest";
+  renderScorecardRowInputs(3);
+  document.querySelector("#scorecards-message").hidden = true;
+  form.hidden = false;
+  document.querySelector("#scorecard-template-name").focus();
 }
 
 async function loadPageData() {
@@ -190,7 +230,6 @@ async function loadPageData() {
   const gamesById = new Map(games.map((game) => [Number(game.game_id), game]));
   const playersById = new Map(players.map((player) => [Number(player.player_id), player]));
   const scorecardsById = new Map(scorecards.map((scorecard) => [Number(scorecard.scorecard_id), scorecard]));
-  const playsByScorecardId = new Map(plays.map((play) => [Number(play.scorecard_id), play]));
   const resultsByPlayId = new Map();
   const resultsByPlayerId = new Map();
 
@@ -210,7 +249,7 @@ async function loadPageData() {
   document.querySelector("#scorecards-count").textContent = scorecards.length;
   renderPlays(plays, gamesById, playersById, resultsByPlayId, scorecardsById);
   renderPlayers(players, resultsByPlayerId);
-  renderScorecards(scorecards, playsByScorecardId, gamesById);
+  renderScorecards(scorecards);
 }
 
 function activateView(option) {
@@ -275,6 +314,70 @@ document.querySelector("#add-player").addEventListener("click", async (event) =>
   } finally {
     button.disabled = false;
     button.innerHTML = 'Add player <span aria-hidden="true">+</span>';
+  }
+});
+
+document.querySelector("#create-scorecard-template").addEventListener("click", openScorecardTemplateForm);
+document.querySelector("#cancel-scorecard-template").addEventListener("click", () => {
+  document.querySelector("#scorecard-template-form").hidden = true;
+});
+document.querySelector("#scorecard-row-count").addEventListener("input", (event) => {
+  const countInput = event.currentTarget;
+  const count = Number(countInput.value);
+  if (!Number.isInteger(count) || count < 1 || count > 20) return;
+  const previousNames = [...document.querySelectorAll('[name="score-row-name"]')].map((input) => input.value);
+  renderScorecardRowInputs(count, previousNames);
+});
+document.querySelector("#scorecard-template-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = document.querySelector("#save-scorecard-template");
+  const message = document.querySelector("#scorecards-message");
+  const templateName = document.querySelector("#scorecard-template-name").value.trim();
+  const rows = [...document.querySelectorAll('[name="score-row-name"]')].map((input) => input.value.trim());
+  const count = Number(document.querySelector("#scorecard-row-count").value);
+  const duplicateNames = rows.map((name) => name.toLocaleLowerCase()).filter((name, index, all) => all.indexOf(name) !== index);
+  if (!templateName || !Number.isInteger(count) || count < 1 || count > 20 || rows.length !== count || rows.some((name) => !name)) {
+    message.textContent = "Enter a template name and a name for every scoring row.";
+    message.classList.add("error");
+    message.hidden = false;
+    return;
+  }
+  if (duplicateNames.length) {
+    message.textContent = "Each scoring row needs a unique name.";
+    message.classList.add("error");
+    message.hidden = false;
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Saving…";
+  message.hidden = true;
+  message.classList.remove("error");
+  try {
+    const definition = {
+      type: "template",
+      name: templateName,
+      rows: rows.map((name, index) => ({ id: `row-${index + 1}`, name })),
+      winner: document.querySelector("#scorecard-winner-rule").value,
+    };
+    const { error } = await supabaseClient.from("scorecard").insert({
+      user_id: profileUserId,
+      scorecard: definition,
+    });
+    if (error) throw error;
+    form.reset();
+    form.hidden = true;
+    await loadPageData();
+    message.textContent = `Scorecard template “${templateName}” was saved.`;
+    message.hidden = false;
+  } catch (error) {
+    message.textContent = error.message || "Could not save the scorecard template.";
+    message.classList.add("error");
+    message.hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save template";
   }
 });
 
