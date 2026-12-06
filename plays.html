@@ -57,6 +57,69 @@
           </div>
 
           <section id="panel-plays" aria-label="Plays">
+            <div class="plays-panel-heading">
+              <div>
+                <h2>Recorded plays</h2>
+                <p class="intro">Start a play, enter scores, and save the results.</p>
+              </div>
+              <button id="begin-play" class="button-primary" type="button">Record a play <span aria-hidden="true">+</span></button>
+            </div>
+            <p id="play-message" class="message" role="status" hidden></p>
+            <form id="play-entry-form" class="play-entry-form" hidden>
+              <div class="play-entry-heading">
+                <div>
+                  <p class="eyebrow">Play setup</p>
+                  <h2 id="play-entry-title">Record a play</h2>
+                </div>
+                <button id="cancel-play-entry" class="button-secondary" type="button">Cancel</button>
+              </div>
+              <div class="play-setup-grid">
+                <section class="play-setup-section" aria-labelledby="play-game-heading">
+                  <h3 id="play-game-heading">1. Choose a game</h3>
+                  <label class="play-field-label" for="play-game-search">Search board games</label>
+                  <input id="play-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Type a game name" />
+                  <div id="play-game-results" class="play-game-results" role="listbox" aria-label="Game search results"></div>
+                  <p id="play-selected-game" class="play-selection-summary" hidden></p>
+                </section>
+                <section class="play-setup-section" aria-labelledby="play-players-heading">
+                  <div class="play-section-heading">
+                    <h3 id="play-players-heading">2. Choose players</h3>
+                    <button id="play-add-player" class="text-button" type="button">+ New player</button>
+                  </div>
+                  <div id="play-player-options" class="play-player-options"></div>
+                </section>
+                <section class="play-setup-section" aria-labelledby="play-scorecard-heading">
+                  <h3 id="play-scorecard-heading">3. Choose a scorecard</h3>
+                  <label class="play-field-label" for="play-scorecard-select">Scorecard template</label>
+                  <select id="play-scorecard-select" class="play-text-input"></select>
+                  <p id="play-game-default-status" class="play-selection-summary">Game default, then collection default, then game preset.</p>
+                  <div class="play-game-default-actions">
+                    <button id="set-game-scorecard-default" class="text-button" type="button" disabled>Make selected scorecard this game's default</button>
+                    <button id="clear-game-scorecard-default" class="text-button" type="button" hidden>Clear game default</button>
+                  </div>
+                </section>
+              </div>
+              <p id="play-form-error" class="message error" role="alert" hidden></p>
+              <div class="play-build-actions">
+                <button id="build-play-scorecard" class="button-primary" type="button">Create scorecard</button>
+              </div>
+              <section id="play-scoring-area" class="play-scoring-area" aria-label="Enter scores" hidden>
+                <div class="play-scorecard-heading">
+                  <div>
+                    <h3 id="play-scorecard-title">Scorecard</h3>
+                    <p id="play-scorecard-rule" class="intro"></p>
+                  </div>
+                </div>
+                <div id="play-scorecard-table-wrap" class="play-scorecard-table-wrap"></div>
+                <section class="play-standings-section" aria-labelledby="play-standings-heading">
+                  <h4 id="play-standings-heading">Current standings</h4>
+                  <ol id="play-standings" class="play-standings"></ol>
+                </section>
+                <div class="play-save-actions">
+                  <button id="save-play" class="button-primary" type="button">Save play</button>
+                </div>
+              </section>
+            </form>
             <div id="plays-list" class="plays-list"></div>
           </section>
           <section id="panel-players" aria-label="Players" hidden>
@@ -76,7 +139,10 @@
                 <h2>Scorecard templates</h2>
                 <p class="intro">Set the scoring rows and how a winner is determined. Player columns will be created when you record a play.</p>
               </div>
-              <button id="create-scorecard-template" class="button-primary" type="button">Create template <span aria-hidden="true">+</span></button>
+              <div class="scorecards-heading-actions">
+                <button id="use-game-preset-default" class="button-secondary" type="button">Use game preset by default</button>
+                <button id="create-scorecard-template" class="button-primary" type="button">Create template <span aria-hidden="true">+</span></button>
+              </div>
             </div>
             <p id="scorecards-message" class="message" role="status" hidden></p>
             <form id="scorecard-template-form" class="scorecard-template-form" hidden>

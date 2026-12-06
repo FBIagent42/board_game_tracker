@@ -1,6 +1,33 @@
 let supabaseClient;
 let appUser;
 let profileUserId;
+let rosterPlayers = [];
+let scorecardTemplates = [];
+let defaultScorecardId = null;
+let gameScorecardDefaults = new Map();
+let playsById = new Map();
+let gamesById = new Map();
+let resultsByPlayId = new Map();
+let resultsByPlayerId = new Map();
+let gameSearchTimer;
+let selectedGame = null;
+let selectedPlayerIds = new Set();
+let scoreValues = {};
+let editingPlayId = null;
+let editingPlayedAt = null;
+let gameSearchRequest = 0;
+let playGameSearchCache = [];
+let pendingPlayers = [];
+let nextPendingPlayerId = -1;
+
+const GAME_PRESET_OPTION = "game-preset";
+const GAME_PRESET_TEMPLATE = {
+  type: "template",
+  preset: "game-default",
+  name: "Game preset",
+  rows: [{ id: "round-1", name: "Round 1" }],
+  winner: "highest",
+};
 
 const loadingMessage = document.querySelector("#plays-loading");
 const errorMessage = document.querySelector("#plays-error");
@@ -71,8 +98,15 @@ function renderPlayCard(play, gamesById, playersById, resultsByPlayId, scorecard
   const title = node("h2", "", game?.name || `Game #${play.game_id}`);
   titleBlock.append(date, title);
   const resultRows = resultsByPlayId.get(Number(play.play_id)) || [];
+  const scorecard = scorecardsById.get(Number(play.scorecard_id));
+  const scorecardRows = Array.isArray(scorecard?.scorecard?.rows) ? scorecard.scorecard.rows : [];
+  const cardActions = node("div", "play-card-actions");
   const meta = node("span", "play-card-meta", `${resultRows.length} ${resultRows.length === 1 ? "player" : "players"}`);
-  heading.append(titleBlock, meta);
+  const edit = node("button", "text-button", "Edit play");
+  edit.type = "button";
+  edit.dataset.editPlay = play.play_id;
+  cardActions.append(meta, edit);
+  heading.append(titleBlock, cardActions);
   card.append(heading);
 
   if (!resultRows.length) {
@@ -83,13 +117,23 @@ function renderPlayCard(play, gamesById, playersById, resultsByPlayId, scorecard
       const row = node("li", "result-row");
       const name = node("span", "result-name", playersById.get(Number(result.player_id))?.name || `Player #${result.player_id}`);
       if (result.is_winner) name.append(node("span", "winner-badge", "Winner"));
-      row.append(name, node("span", "result-score", formatScore(result.score)));
+      const identity = node("div", "result-row-identity");
+      identity.append(name);
+      const breakdown = result.score_breakdown || {};
+      if (scorecardRows.length && Object.keys(breakdown).length) {
+        const details = node("details", "result-breakdown");
+        details.append(node("summary", "", "Round scores"));
+        const scores = node("span", "result-breakdown-values");
+        scores.textContent = scorecardRows.map((scoreRow) => `${scoreRow.name || scoreRow.label}: ${breakdown[scoreRow.id] ?? "—"}`).join(" · ");
+        details.append(scores);
+        identity.append(details);
+      }
+      row.append(identity, node("span", "result-score", formatScore(result.score)));
       list.append(row);
     }
     card.append(list);
   }
 
-  const scorecard = scorecardsById.get(Number(play.scorecard_id));
   if (scorecard) {
     const details = node("details", "scorecard-inline");
     details.append(node("summary", "", "View scorecard data"), scorecardPre(scorecard.scorecard));
@@ -141,12 +185,13 @@ function renderPlayers(players, resultsByPlayerId) {
 function renderScorecards(scorecards) {
   const list = document.querySelector("#scorecards-list");
   list.replaceChildren();
-  if (!scorecards.length) {
+  const userTemplates = scorecards.filter((item) => item.scorecard?.preset !== "game-default");
+  if (!userTemplates.length) {
     list.append(emptyState("No scorecard templates yet", "Create a template with the scoring rows and winner rule you want to use for a play."));
     return;
   }
 
-  for (const scorecard of scorecards) {
+  for (const scorecard of userTemplates) {
     const card = node("article", "scorecard-card");
     const definition = scorecard.scorecard || {};
     const header = node("div", "scorecard-card-heading");
@@ -158,7 +203,15 @@ function renderScorecards(scorecards) {
     const ruleText = definition.winner === "lowest"
       ? "Lowest score wins"
       : definition.winner === "highest" ? "Highest score wins" : "Winner rule not set";
-    header.append(titleBlock, node("span", "play-card-meta", ruleText));
+    const isUsable = isPlayableScorecard(scorecard);
+    const defaultButton = node("button", "text-button scorecard-default-button",
+      Number(scorecard.scorecard_id) === Number(defaultScorecardId) ? "Default scorecard" : "Set as default");
+    defaultButton.type = "button";
+    defaultButton.dataset.setDefaultScorecard = scorecard.scorecard_id;
+    defaultButton.disabled = !isUsable || Number(scorecard.scorecard_id) === Number(defaultScorecardId);
+    const actions = node("div", "scorecard-template-actions");
+    actions.append(node("span", "play-card-meta", ruleText), defaultButton);
+    header.append(titleBlock, actions);
     card.append(header);
 
     const rows = Array.isArray(definition.rows) ? definition.rows : [];
@@ -171,6 +224,14 @@ function renderScorecards(scorecards) {
     }
     list.append(card);
   }
+}
+
+function isPlayableScorecard(template) {
+  return Array.isArray(template?.scorecard?.rows)
+    && template.scorecard.rows.length > 0
+    && template.scorecard.rows.every((row) => typeof row.id === "string" && row.id.trim())
+    && new Set(template.scorecard.rows.map((row) => row.id)).size === template.scorecard.rows.length
+    && ["highest", "lowest"].includes(template.scorecard.winner);
 }
 
 function renderScorecardRowInputs(count, previousNames = []) {
@@ -202,10 +263,407 @@ function openScorecardTemplateForm() {
   document.querySelector("#scorecard-template-name").focus();
 }
 
+function renderPlayScorecardOptions(selectedId = null) {
+  const select = document.querySelector("#play-scorecard-select");
+  select.replaceChildren();
+  const presetOption = node("option", "", "Game preset · 1 round · highest score wins");
+  presetOption.value = GAME_PRESET_OPTION;
+  select.append(presetOption);
+
+  const templates = scorecardTemplates.filter((item) => item.scorecard?.preset !== "game-default" && isPlayableScorecard(item));
+  for (const template of templates) {
+    const option = node("option", "", `${template.scorecard?.name || "Scorecard"} · ${template.scorecard?.winner === "lowest" ? "lowest wins" : "highest wins"}`);
+    option.value = String(template.scorecard_id);
+    select.append(option);
+  }
+
+  const preferredId = selectedId ?? defaultScorecardId;
+  const selectedTemplate = templates.find((item) => Number(item.scorecard_id) === Number(preferredId));
+  select.value = selectedTemplate ? String(selectedTemplate.scorecard_id) : GAME_PRESET_OPTION;
+}
+
+function renderGameScorecardDefaultStatus() {
+  const status = document.querySelector("#play-game-default-status");
+  const setButton = document.querySelector("#set-game-scorecard-default");
+  const clearButton = document.querySelector("#clear-game-scorecard-default");
+  const selectedTemplate = getSelectedPlayScorecard();
+  if (!selectedGame) {
+    status.textContent = "Choose a game to view or set its default. Game defaults take precedence over the collection default.";
+    setButton.disabled = true;
+    clearButton.hidden = true;
+    return;
+  }
+
+  const gameId = Number(selectedGame.game_id);
+  const gameDefaultId = gameScorecardDefaults.get(gameId);
+  const gameDefault = scorecardTemplates.find((item) => Number(item.scorecard_id) === gameDefaultId);
+  const collectionDefault = scorecardTemplates.find((item) => Number(item.scorecard_id) === defaultScorecardId);
+  if (gameDefault) {
+    status.textContent = `Default for ${selectedGame.name}: ${gameDefault.scorecard?.name || "Saved scorecard"}.`;
+  } else if (collectionDefault) {
+    status.textContent = `No game-specific default. Collection default: ${collectionDefault.scorecard?.name || "Saved scorecard"}.`;
+  } else {
+    status.textContent = "No custom default is set. The one-round, highest-score game preset will be used.";
+  }
+  clearButton.hidden = !gameDefault;
+  setButton.disabled = !selectedTemplate?.scorecard_id || Number(selectedTemplate.scorecard_id) === gameDefaultId;
+}
+
+function getSelectedPlayScorecard() {
+  const value = document.querySelector("#play-scorecard-select").value;
+  if (value === GAME_PRESET_OPTION) return { scorecard_id: null, scorecard: GAME_PRESET_TEMPLATE };
+  return scorecardTemplates.find((item) => Number(item.scorecard_id) === Number(value)) || null;
+}
+
+function renderPlayPlayerOptions() {
+  const container = document.querySelector("#play-player-options");
+  container.replaceChildren();
+  if (!rosterPlayers.length) {
+    container.append(node("p", "play-selection-summary", "No players yet. Create a player to add them to this play."));
+    return;
+  }
+  const players = [...rosterPlayers].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  for (const player of players) {
+    const label = node("label", "play-player-option");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "play-player";
+    checkbox.value = String(player.player_id);
+    checkbox.checked = selectedPlayerIds.has(Number(player.player_id));
+    label.append(checkbox, node("span", "", player.name));
+    container.append(label);
+  }
+}
+
+function renderPlayGameResults(results) {
+  const container = document.querySelector("#play-game-results");
+  container.replaceChildren();
+  for (const game of results) {
+    const button = node("button", "play-game-result");
+    button.type = "button";
+    button.dataset.selectPlayGame = game.game_id;
+    button.setAttribute("role", "option");
+    const name = node("span", "", game.name);
+    const year = node("span", "play-game-year", game.year_published || "Year unknown");
+    button.append(name, year);
+    container.append(button);
+  }
+  container.hidden = results.length === 0;
+}
+
+async function searchGamesForPlay(query) {
+  const container = document.querySelector("#play-game-results");
+  const normalized = query.trim();
+  const requestId = ++gameSearchRequest;
+  if (normalized.length < 2) {
+    playGameSearchCache = [];
+    renderPlayGameResults([]);
+    return;
+  }
+  const { data, error } = await supabaseClient.from("game")
+    .select("game_id, name, year_published")
+    .ilike("name", `%${normalized}%`)
+    .order("name", { ascending: true })
+    .limit(20);
+  if (error) {
+    if (requestId !== gameSearchRequest) return;
+    document.querySelector("#play-form-error").textContent = error.message || "Could not search games.";
+    document.querySelector("#play-form-error").hidden = false;
+    return;
+  }
+  if (requestId !== gameSearchRequest || document.querySelector("#play-game-search").value.trim() !== normalized) return;
+  playGameSearchCache = data || [];
+  renderPlayGameResults(data || []);
+  if (!data?.length) {
+    container.hidden = false;
+    container.append(node("p", "play-selection-summary", "No matching games found."));
+  }
+}
+
+function choosePlayGame(game) {
+  gameSearchRequest += 1;
+  if (selectedGame && Number(selectedGame.game_id) !== Number(game.game_id)) {
+    scoreValues = {};
+    document.querySelector("#play-scorecard-table-wrap").replaceChildren();
+    document.querySelector("#play-scoring-area").hidden = true;
+  }
+  selectedGame = game;
+  const summary = document.querySelector("#play-selected-game");
+  summary.replaceChildren(node("strong", "", game.name));
+  if (game.year_published) summary.append(document.createTextNode(` · ${game.year_published}`));
+  summary.hidden = false;
+  document.querySelector("#play-game-search").value = "";
+  renderPlayGameResults([]);
+  const gameDefaultId = gameScorecardDefaults.get(Number(game.game_id));
+  const gameDefault = scorecardTemplates.find((item) => Number(item.scorecard_id) === gameDefaultId && isPlayableScorecard(item));
+  renderPlayScorecardOptions(gameDefault?.scorecard_id ?? defaultScorecardId);
+  renderGameScorecardDefaultStatus();
+  document.querySelector("#play-form-error").hidden = true;
+}
+
+function collectDraftScores() {
+  for (const input of document.querySelectorAll("[data-score-player][data-score-row]")) {
+    const playerId = input.dataset.scorePlayer;
+    const rowId = input.dataset.scoreRow;
+    scoreValues[playerId] ||= {};
+    if (input.value === "") delete scoreValues[playerId][rowId];
+    else scoreValues[playerId][rowId] = input.value;
+  }
+}
+
+function ordinal(position) {
+  const mod100 = position % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${position}th`;
+  const suffix = { 1: "st", 2: "nd", 3: "rd" }[position % 10] || "th";
+  return `${position}${suffix}`;
+}
+
+function updatePlayStandings(players, rows, winnerRule) {
+  const totals = players.map((player) => {
+    let total = 0;
+    let entered = 0;
+    for (const row of rows) {
+      const input = document.querySelector(`[data-score-player="${player.player_id}"][data-score-row="${CSS.escape(row.id)}"]`);
+      if (input && input.value !== "") {
+        total += Number(input.value);
+        entered += 1;
+      }
+    }
+    const totalCell = document.querySelector(`[data-player-total="${player.player_id}"]`);
+    if (totalCell) totalCell.textContent = entered ? String(total) : "—";
+    return { player, total, entered };
+  });
+  const ordered = [...totals].sort((a, b) => winnerRule === "lowest"
+    ? a.total - b.total || a.player.name.localeCompare(b.player.name)
+    : b.total - a.total || a.player.name.localeCompare(b.player.name));
+  const hasScores = totals.some((item) => item.entered > 0);
+  const standings = document.querySelector("#play-standings");
+  standings.replaceChildren();
+  let previousScore;
+  let previousPlace = 0;
+  ordered.forEach((item, index) => {
+    const place = index > 0 && item.total === previousScore ? previousPlace : index + 1;
+    previousScore = item.total;
+    previousPlace = place;
+    const line = node("li", hasScores && place === 1 ? "play-standing leader" : "play-standing");
+    line.append(node("strong", "play-standing-place", hasScores ? ordinal(place) : "—"), node("span", "", item.player.name));
+    line.append(node("span", "play-standing-score", item.entered ? String(item.total) : "—"));
+    standings.append(line);
+    const rank = document.querySelector(`[data-player-rank="${item.player.player_id}"]`);
+    if (rank) rank.textContent = hasScores ? ordinal(place) : "—";
+  });
+}
+
+function renderPlayScoreMatrix() {
+  collectDraftScores();
+  const area = document.querySelector("#play-scoring-area");
+  const template = getSelectedPlayScorecard();
+  const players = rosterPlayers.filter((item) => selectedPlayerIds.has(Number(item.player_id)));
+  const rows = Array.isArray(template?.scorecard?.rows) ? template.scorecard.rows : [];
+  if (!selectedGame || !players.length || !template || !rows.length) {
+    area.hidden = true;
+    return;
+  }
+
+  const rule = template.scorecard.winner === "lowest" ? "lowest" : "highest";
+  document.querySelector("#play-scorecard-title").textContent = `${selectedGame.name} · ${template.scorecard.name || "Scorecard"}`;
+  document.querySelector("#play-scorecard-rule").textContent = rule === "lowest" ? "Lowest total wins" : "Highest total wins";
+  const table = node("table", "play-scorecard-table");
+  const thead = node("thead");
+  const heading = node("tr");
+  heading.append(node("th", "", "Scoring row"));
+  for (const player of players) {
+    const th = node("th", "play-score-player-heading");
+    th.dataset.playerColumn = player.player_id;
+    const rank = node("span", "play-player-rank", "—");
+    rank.dataset.playerRank = player.player_id;
+    th.append(rank);
+    th.append(node("span", "", player.name));
+    th.setAttribute("scope", "col");
+    heading.append(th);
+  }
+  thead.append(heading);
+  const tbody = node("tbody");
+  for (const row of rows) {
+    const tr = node("tr");
+    tr.append(node("th", "", row.name || row.label || "Scoring row"));
+    for (const player of players) {
+      const td = node("td");
+      const input = document.createElement("input");
+      input.type = "number";
+      input.step = "any";
+      input.required = true;
+      input.inputMode = "decimal";
+      input.setAttribute("aria-label", `${row.name || "Score"} for ${player.name}`);
+      input.dataset.scorePlayer = String(player.player_id);
+      input.dataset.scoreRow = String(row.id);
+      input.value = scoreValues[String(player.player_id)]?.[String(row.id)] ?? "";
+      td.append(input);
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  const tfoot = node("tfoot");
+  const totalRow = node("tr");
+  totalRow.append(node("th", "", "Total score"));
+  for (const player of players) {
+    const cell = node("td", "", "0");
+    cell.dataset.playerTotal = player.player_id;
+    totalRow.append(cell);
+  }
+  tfoot.append(totalRow);
+  table.append(thead, tbody, tfoot);
+  const wrapper = document.querySelector("#play-scorecard-table-wrap");
+  wrapper.replaceChildren(table);
+  table.addEventListener("input", () => updatePlayStandings(players, rows, rule));
+  area.hidden = false;
+  updatePlayStandings(players, rows, rule);
+}
+
+async function openPlayEditor(play = null) {
+  const form = document.querySelector("#play-entry-form");
+  selectedGame = play ? gamesById.get(Number(play.game_id)) || null : null;
+  selectedPlayerIds = play
+    ? new Set((resultsByPlayId.get(Number(play.play_id)) || []).map((item) => Number(item.player_id)))
+    : new Set();
+  scoreValues = {};
+  document.querySelector("#play-scorecard-table-wrap").replaceChildren();
+  editingPlayId = play ? Number(play.play_id) : null;
+  editingPlayedAt = play?.played_at || null;
+  pendingPlayers = [];
+  if (play) {
+    for (const result of resultsByPlayId.get(Number(play.play_id)) || []) {
+      scoreValues[String(result.player_id)] = result.score_breakdown || {};
+    }
+    document.querySelector("#play-entry-title").textContent = "Edit play";
+    document.querySelector("#save-play").textContent = "Update play";
+  } else {
+    document.querySelector("#play-entry-title").textContent = "Record a play";
+    document.querySelector("#save-play").textContent = "Save play";
+  }
+  renderPlayScorecardOptions(play?.scorecard_id ?? defaultScorecardId);
+  renderGameScorecardDefaultStatus();
+  renderPlayPlayerOptions();
+  const selectedGameSummary = document.querySelector("#play-selected-game");
+  selectedGameSummary.hidden = !selectedGame;
+  if (selectedGame) {
+    selectedGameSummary.replaceChildren(node("strong", "", selectedGame.name));
+    if (selectedGame.year_published) selectedGameSummary.append(document.createTextNode(` · ${selectedGame.year_published}`));
+  }
+  document.querySelector("#play-game-search").value = "";
+  renderPlayGameResults([]);
+  document.querySelector("#play-form-error").hidden = true;
+  document.querySelector("#play-scoring-area").hidden = !play;
+  document.querySelector("#plays-list").hidden = true;
+  document.querySelector(".plays-panel-heading").hidden = true;
+  document.querySelector("#play-message").hidden = true;
+  form.hidden = false;
+  if (play) renderPlayScoreMatrix();
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function closePlayEditor() {
+  document.querySelector("#play-entry-form").hidden = true;
+  document.querySelector("#plays-list").hidden = false;
+  document.querySelector(".plays-panel-heading").hidden = false;
+  if (pendingPlayers.length) {
+    const pendingIds = new Set(pendingPlayers.map((player) => Number(player.player_id)));
+    rosterPlayers = rosterPlayers.filter((player) => !pendingIds.has(Number(player.player_id)));
+    for (const id of pendingIds) selectedPlayerIds.delete(id);
+    document.querySelector("#players-count").textContent = rosterPlayers.length;
+    renderPlayers(rosterPlayers, resultsByPlayerId);
+  }
+  pendingPlayers = [];
+  editingPlayId = null;
+  editingPlayedAt = null;
+  scoreValues = {};
+}
+
+async function addPlayerToPlay() {
+  const name = window.prompt("Enter the new player's name:");
+  if (name === null || !name.trim()) return;
+  const player = { player_id: nextPendingPlayerId--, name: name.trim(), pending: true };
+  pendingPlayers.push(player);
+  rosterPlayers.push(player);
+  selectedPlayerIds.add(Number(player.player_id));
+  renderPlayPlayerOptions();
+  const message = document.querySelector("#play-form-error");
+  message.textContent = `${player.name} will be added when you save this play.`;
+  message.classList.remove("error");
+  message.hidden = false;
+  if (!document.querySelector("#play-scoring-area").hidden) renderPlayScoreMatrix();
+}
+
+function showPlayFormError(text) {
+  const message = document.querySelector("#play-form-error");
+  message.textContent = text;
+  message.hidden = false;
+}
+
+async function saveCurrentPlay() {
+  const template = getSelectedPlayScorecard();
+  const templateId = template?.scorecard_id ?? null;
+  const players = rosterPlayers.filter((item) => selectedPlayerIds.has(Number(item.player_id)));
+  if (!selectedGame) return showPlayFormError("Choose a game first.");
+  if (!players.length) return showPlayFormError("Choose at least one player.");
+  if (!template) return showPlayFormError("Choose a scorecard template.");
+  const rows = Array.isArray(template.scorecard?.rows) ? template.scorecard.rows : [];
+  if (!rows.length) return showPlayFormError("The selected scorecard has no scoring rows.");
+  collectDraftScores();
+
+  const participants = [];
+  for (const player of players) {
+    const scores = {};
+    for (const row of rows) {
+      const value = scoreValues[String(player.player_id)]?.[String(row.id)];
+      if (value === undefined || value === "" || !Number.isFinite(Number(value))) {
+        return showPlayFormError(`Enter a score for ${player.name} in every row.`);
+      }
+      scores[String(row.id)] = Number(value);
+    }
+    const participant = { player_id: Number(player.player_id), scores };
+    if (player.pending) participant.new_player_name = player.name;
+    participants.push(participant);
+  }
+
+  const button = document.querySelector("#save-play");
+  const buttonLabel = editingPlayId ? "Update play" : "Save play";
+  button.disabled = true;
+  button.textContent = editingPlayId ? "Updating…" : "Saving…";
+  document.querySelector("#play-form-error").hidden = true;
+  try {
+    const { error } = await supabaseClient.rpc("save_play_with_scores", {
+      p_play_id: editingPlayId,
+      p_game_id: Number(selectedGame.game_id),
+      p_scorecard_id: templateId,
+      p_played_at: editingPlayedAt || new Date().toISOString(),
+      p_participants: participants,
+    });
+    if (error) throw error;
+    const wasEditing = Boolean(editingPlayId);
+    closePlayEditor();
+    const message = document.querySelector("#play-message");
+    try {
+      await loadPageData();
+      message.textContent = wasEditing ? "Play updated." : "Play saved.";
+      message.classList.remove("error");
+    } catch (refreshError) {
+      message.textContent = `${wasEditing ? "Play updated" : "Play saved"}, but the list could not be refreshed: ${refreshError.message || "try reloading the page."}`;
+      message.classList.add("error");
+    }
+    message.hidden = false;
+  } catch (error) {
+    showPlayFormError(error.message || "Could not save this play.");
+  } finally {
+    button.disabled = false;
+    button.textContent = buttonLabel;
+  }
+}
+
 async function loadPageData() {
   const profileResponse = await supabaseClient
     .from("user")
-    .select("user_id, username")
+    .select("user_id, username, default_scorecard_id")
     .eq("auth_user_id", appUser.id)
     .maybeSingle();
   if (profileResponse.error) throw profileResponse.error;
@@ -213,25 +671,37 @@ async function loadPageData() {
 
   const userId = profileResponse.data.user_id;
   profileUserId = userId;
+  defaultScorecardId = profileResponse.data.default_scorecard_id === null
+    ? null
+    : Number(profileResponse.data.default_scorecard_id);
   document.querySelector("#plays-welcome").textContent = `Your play history, players, and scorecards, ${profileResponse.data.username}.`;
 
   const [plays, players, scorecards, results] = await Promise.all([
     checked(supabaseClient.from("play").select("play_id, game_id, scorecard_id, played_at").eq("user_id", userId).order("played_at", { ascending: false })),
     checked(supabaseClient.from("player").select("player_id, name").eq("user_id", userId).order("name", { ascending: true })),
     checked(supabaseClient.from("scorecard").select("scorecard_id, scorecard, created_at").eq("user_id", userId).order("created_at", { ascending: false })),
-    checked(supabaseClient.from("play_player").select("play_id, player_id, score, is_winner").eq("user_id", userId)),
+    checked(supabaseClient.from("play_player").select("play_id, player_id, score, score_breakdown, is_winner").eq("user_id", userId)),
   ]);
+
+  const gameDefaults = await checked(supabaseClient.from("user_game_scorecard_default")
+    .select("game_id, scorecard_id")
+    .eq("user_id", userId));
+
+  rosterPlayers = players;
+  scorecardTemplates = scorecards;
+  gameScorecardDefaults = new Map(gameDefaults.map((item) => [Number(item.game_id), Number(item.scorecard_id)]));
+  playsById = new Map(plays.map((play) => [Number(play.play_id), play]));
 
   const gameIds = [...new Set(plays.map((play) => Number(play.game_id)))];
   const games = gameIds.length
     ? await checked(supabaseClient.from("game").select("game_id, name").in("game_id", gameIds))
     : [];
 
-  const gamesById = new Map(games.map((game) => [Number(game.game_id), game]));
+  gamesById = new Map(games.map((game) => [Number(game.game_id), game]));
   const playersById = new Map(players.map((player) => [Number(player.player_id), player]));
   const scorecardsById = new Map(scorecards.map((scorecard) => [Number(scorecard.scorecard_id), scorecard]));
-  const resultsByPlayId = new Map();
-  const resultsByPlayerId = new Map();
+  resultsByPlayId = new Map();
+  resultsByPlayerId = new Map();
 
   for (const result of results) {
     const playId = Number(result.play_id);
@@ -246,7 +716,7 @@ async function loadPageData() {
 
   document.querySelector("#plays-count").textContent = plays.length;
   document.querySelector("#players-count").textContent = players.length;
-  document.querySelector("#scorecards-count").textContent = scorecards.length;
+  document.querySelector("#scorecards-count").textContent = scorecards.filter((item) => item.scorecard?.preset !== "game-default").length;
   renderPlays(plays, gamesById, playersById, resultsByPlayId, scorecardsById);
   renderPlayers(players, resultsByPlayerId);
   renderScorecards(scorecards);
@@ -379,6 +849,143 @@ document.querySelector("#scorecard-template-form").addEventListener("submit", as
     button.disabled = false;
     button.textContent = "Save template";
   }
+});
+
+document.querySelector("#use-game-preset-default").addEventListener("click", async () => {
+  const message = document.querySelector("#scorecards-message");
+  const { error } = await supabaseClient.from("user")
+    .update({ default_scorecard_id: null })
+    .eq("user_id", profileUserId);
+  if (error) {
+    message.textContent = error.message || "Could not change the default scorecard.";
+    message.classList.add("error");
+  } else {
+    defaultScorecardId = null;
+    renderScorecards(scorecardTemplates);
+    message.textContent = "New plays will use the game preset unless you choose another scorecard.";
+    message.classList.remove("error");
+  }
+  message.hidden = false;
+});
+
+document.querySelector("#scorecards-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-set-default-scorecard]");
+  if (!button) return;
+  const id = Number(button.dataset.setDefaultScorecard);
+  const message = document.querySelector("#scorecards-message");
+  button.disabled = true;
+  const { error } = await supabaseClient.from("user")
+    .update({ default_scorecard_id: id })
+    .eq("user_id", profileUserId);
+  if (error) {
+    button.disabled = false;
+    message.textContent = error.message || "Could not set the default scorecard.";
+    message.classList.add("error");
+  } else {
+    defaultScorecardId = id;
+    renderScorecards(scorecardTemplates);
+    message.textContent = "Default scorecard updated.";
+    message.classList.remove("error");
+  }
+  message.hidden = false;
+});
+
+document.querySelector("#begin-play").addEventListener("click", async () => {
+  try {
+    await openPlayEditor();
+  } catch (error) {
+    const message = document.querySelector("#play-message");
+    message.textContent = error.message || "Could not prepare a new play.";
+    message.classList.add("error");
+    message.hidden = false;
+  }
+});
+document.querySelector("#cancel-play-entry").addEventListener("click", closePlayEditor);
+document.querySelector("#play-game-search").addEventListener("input", (event) => {
+  clearTimeout(gameSearchTimer);
+  const query = event.currentTarget.value;
+  gameSearchTimer = setTimeout(() => void searchGamesForPlay(query), 250);
+});
+document.querySelector("#play-game-results").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-select-play-game]");
+  if (!button) return;
+  const game = playGameSearchCache.find((item) => Number(item.game_id) === Number(button.dataset.selectPlayGame));
+  if (game) choosePlayGame(game);
+});
+document.querySelector("#play-player-options").addEventListener("change", (event) => {
+  const checkbox = event.target.closest('input[name="play-player"]');
+  if (!checkbox) return;
+  const id = Number(checkbox.value);
+  if (checkbox.checked) selectedPlayerIds.add(id);
+  else selectedPlayerIds.delete(id);
+  if (!document.querySelector("#play-scoring-area").hidden) renderPlayScoreMatrix();
+});
+document.querySelector("#play-add-player").addEventListener("click", () => void addPlayerToPlay());
+document.querySelector("#play-scorecard-select").addEventListener("change", () => {
+  renderGameScorecardDefaultStatus();
+  scoreValues = {};
+  if (!document.querySelector("#play-scoring-area").hidden) {
+    document.querySelector("#play-scorecard-table-wrap").replaceChildren();
+    renderPlayScoreMatrix();
+  }
+});
+document.querySelector("#set-game-scorecard-default").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const template = getSelectedPlayScorecard();
+  if (!selectedGame || !template?.scorecard_id) return;
+  button.disabled = true;
+  const { error } = await supabaseClient.from("user_game_scorecard_default").upsert({
+    user_id: profileUserId,
+    game_id: Number(selectedGame.game_id),
+    scorecard_id: Number(template.scorecard_id),
+  }, { onConflict: "user_id,game_id" });
+  if (error) {
+    showPlayFormError(error.message || "Could not set this game's default scorecard.");
+  } else {
+    gameScorecardDefaults.set(Number(selectedGame.game_id), Number(template.scorecard_id));
+    document.querySelector("#play-form-error").hidden = true;
+  }
+  renderGameScorecardDefaultStatus();
+});
+document.querySelector("#clear-game-scorecard-default").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  if (!selectedGame) return;
+  button.disabled = true;
+  const { error } = await supabaseClient.from("user_game_scorecard_default")
+    .delete()
+    .eq("user_id", profileUserId)
+    .eq("game_id", Number(selectedGame.game_id));
+  if (error) {
+    showPlayFormError(error.message || "Could not clear this game's default scorecard.");
+  } else {
+    gameScorecardDefaults.delete(Number(selectedGame.game_id));
+    if (!editingPlayId) {
+      const fallback = scorecardTemplates.find((item) => Number(item.scorecard_id) === Number(defaultScorecardId) && isPlayableScorecard(item));
+      renderPlayScorecardOptions(fallback?.scorecard_id ?? null);
+      if (!document.querySelector("#play-scoring-area").hidden) renderPlayScoreMatrix();
+    }
+    document.querySelector("#play-form-error").hidden = true;
+  }
+  renderGameScorecardDefaultStatus();
+});
+document.querySelector("#build-play-scorecard").addEventListener("click", () => {
+  document.querySelector("#play-form-error").hidden = true;
+  if (!selectedGame) return showPlayFormError("Choose a game first.");
+  if (!selectedPlayerIds.size) return showPlayFormError("Choose at least one player.");
+  renderPlayScoreMatrix();
+  document.querySelector("#play-scoring-area").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+document.querySelector("#save-play").addEventListener("click", () => void saveCurrentPlay());
+document.querySelector("#plays-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-edit-play]");
+  if (!button) return;
+  const play = playsById.get(Number(button.dataset.editPlay));
+  if (play) void openPlayEditor(play).catch((error) => {
+    const message = document.querySelector("#play-message");
+    message.textContent = error.message || "Could not open this play.";
+    message.classList.add("error");
+    message.hidden = false;
+  });
 });
 
 (async function initializePlaysPage() {

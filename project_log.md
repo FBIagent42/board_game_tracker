@@ -14,5 +14,6 @@
 | 12/01/2026 | Created plays webpage and sidbar | 1.0   |
 | 12/01/2026 | Colaborated and presented in class with other students. Also added player and game details display | 1.5   |
 | 12/06/2026 | Created scorecard template | 0.5   |
-| **Total** |                           | **[18](#SUM(C1:C14))** |
+| 12/06/2026 | Added basic play recording  | 1.5   |
+| **Total** |                           | **[19.5](#SUM(C1:C15))** |
 
