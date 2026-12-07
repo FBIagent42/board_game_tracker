@@ -18,6 +18,9 @@ let editingPlayedAt = null;
 let gameSearchRequest = 0;
 let playGameSearchCache = [];
 let collectionGameIds = new Set();
+let collectionGameOptions = [];
+let selectedGameDefaultTemplateId = null;
+let selectedGameDefaultGame = null;
 let pendingPlayers = [];
 let nextPendingPlayerId = -1;
 
@@ -210,8 +213,12 @@ function renderScorecards(scorecards) {
     defaultButton.type = "button";
     defaultButton.dataset.setDefaultScorecard = scorecard.scorecard_id;
     defaultButton.disabled = !isUsable || Number(scorecard.scorecard_id) === Number(defaultScorecardId);
+    const gameDefaultButton = node("button", "button-secondary game-default-card-button", "Set for a game");
+    gameDefaultButton.type = "button";
+    gameDefaultButton.dataset.setGameDefaultScorecard = scorecard.scorecard_id;
+    gameDefaultButton.disabled = !isUsable || collectionGameOptions.length === 0;
     const actions = node("div", "scorecard-template-actions");
-    actions.append(node("span", "play-card-meta", ruleText), defaultButton);
+    actions.append(node("span", "play-card-meta", ruleText), defaultButton, gameDefaultButton);
     header.append(titleBlock, actions);
     card.append(header);
 
@@ -223,8 +230,80 @@ function renderScorecards(scorecards) {
     } else {
       card.append(node("p", "message", "This saved scorecard does not have configured scoring rows yet."));
     }
+    const defaultsForTemplate = collectionGameOptions
+      .filter((game) => gameScorecardDefaults.get(Number(game.game_id)) === Number(scorecard.scorecard_id))
+      .map((game) => game.name);
+    if (defaultsForTemplate.length) {
+      card.append(node("p", "scorecard-game-defaults", `Game default for: ${defaultsForTemplate.join(", ")}`));
+    }
     list.append(card);
   }
+}
+
+function renderGameDefaultGameResults(query = "") {
+  const container = document.querySelector("#game-default-game-results");
+  const normalized = query.trim().toLocaleLowerCase();
+  const matches = collectionGameOptions
+    .filter((game) => game.name.toLocaleLowerCase().includes(normalized))
+    .slice(0, 20);
+  container.replaceChildren();
+  for (const game of matches) {
+    const button = node("button", "play-game-result");
+    button.type = "button";
+    button.dataset.selectGameDefaultGame = game.game_id;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(Number(selectedGameDefaultGame?.game_id) === Number(game.game_id)));
+    button.append(
+      node("span", "", game.name),
+      node("span", "play-game-year", game.year_published || "Year unknown"),
+    );
+    container.append(button);
+  }
+  if (!matches.length) {
+    container.append(node("p", "play-selection-summary", "No matching games in your collection."));
+  }
+  container.hidden = false;
+}
+
+function updateGameDefaultDialogStatus() {
+  const status = document.querySelector("#game-default-current-status");
+  const saveButton = document.querySelector("#save-game-default-in-dialog");
+  const clearButton = document.querySelector("#clear-game-default-in-dialog");
+  status.classList.remove("error");
+  if (!selectedGameDefaultGame) {
+    status.textContent = "Select a game to see or change its default scorecard.";
+    saveButton.disabled = true;
+    clearButton.hidden = true;
+    return;
+  }
+
+  const currentId = gameScorecardDefaults.get(Number(selectedGameDefaultGame.game_id));
+  const currentTemplate = scorecardTemplates.find((item) => Number(item.scorecard_id) === currentId);
+  const selectedTemplate = scorecardTemplates.find((item) => Number(item.scorecard_id) === selectedGameDefaultTemplateId);
+  status.textContent = currentTemplate
+    ? `Current default for ${selectedGameDefaultGame.name}: ${currentTemplate.scorecard?.name || "Saved scorecard"}.`
+    : `No game-specific default is set for ${selectedGameDefaultGame.name}.`;
+  const isAlreadyDefault = currentId === selectedGameDefaultTemplateId;
+  saveButton.disabled = !selectedTemplate || isAlreadyDefault;
+  saveButton.textContent = isAlreadyDefault
+    ? "This is already the game default"
+    : `Set ${selectedTemplate?.scorecard?.name || "selected scorecard"} as default`;
+  clearButton.hidden = !currentTemplate;
+}
+
+function openGameDefaultDialog(templateId) {
+  const template = scorecardTemplates.find((item) => Number(item.scorecard_id) === Number(templateId));
+  if (!template || !isPlayableScorecard(template)) return;
+  selectedGameDefaultTemplateId = Number(template.scorecard_id);
+  selectedGameDefaultGame = null;
+  document.querySelector("#game-default-title").textContent = "Set a game default";
+  document.querySelector("#game-default-template-summary").textContent = `Choose which game should use “${template.scorecard?.name || "this scorecard"}” by default.`;
+  document.querySelector("#game-default-game-search").value = "";
+  document.querySelector("#game-default-current-status").classList.remove("error");
+  updateGameDefaultDialogStatus();
+  renderGameDefaultGameResults();
+  document.querySelector("#game-default-dialog").showModal();
+  document.querySelector("#game-default-game-search").focus();
 }
 
 function isPlayableScorecard(template) {
@@ -369,24 +448,10 @@ async function searchGamesForPlay(query) {
     renderPlayGameResults([]);
     return;
   }
-  const { data, error } = await supabaseClient.from("user_collection")
-    .select("game_id, game:game!inner(game_id, name, year_published)")
-    .eq("user_id", profileUserId)
-    .eq("own", true)
-    .ilike("game.name", `%${normalized}%`)
-    .order("name", { ascending: true, referencedTable: "game" })
-    .limit(20);
-  if (error) {
-    if (requestId !== gameSearchRequest) return;
-    document.querySelector("#play-form-error").textContent = error.message || "Could not search games.";
-    document.querySelector("#play-form-error").hidden = false;
-    return;
-  }
   if (requestId !== gameSearchRequest || document.querySelector("#play-game-search").value.trim() !== normalized) return;
-  playGameSearchCache = (data || [])
-    .map((item) => Array.isArray(item.game) ? item.game[0] : item.game)
-    .filter(Boolean)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  playGameSearchCache = collectionGameOptions
+    .filter((game) => game.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()))
+    .slice(0, 20);
   renderPlayGameResults(playGameSearchCache);
   if (!playGameSearchCache.length) {
     container.hidden = false;
@@ -695,10 +760,18 @@ async function loadPageData() {
     checked(supabaseClient.from("player").select("player_id, name").eq("user_id", userId).order("name", { ascending: true })),
     checked(supabaseClient.from("scorecard").select("scorecard_id, scorecard, created_at").eq("user_id", userId).order("created_at", { ascending: false })),
     checked(supabaseClient.from("play_player").select("play_id, player_id, score, score_breakdown, is_winner").eq("user_id", userId)),
-    checked(supabaseClient.from("user_collection").select("game_id").eq("user_id", userId).eq("own", true)),
+    checked(supabaseClient.from("user_collection")
+      .select("game_id, game:game!inner(game_id, name, year_published)")
+      .eq("user_id", userId)
+      .eq("own", true)
+      .order("game_id", { ascending: true })),
   ]);
 
-  collectionGameIds = new Set(collectionGames.map((item) => Number(item.game_id)));
+  collectionGameOptions = collectionGames
+    .map((item) => Array.isArray(item.game) ? item.game[0] : item.game)
+    .filter((game) => game?.name)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  collectionGameIds = new Set(collectionGameOptions.map((game) => Number(game.game_id)));
 
   const gameDefaults = await checked(supabaseClient.from("user_game_scorecard_default")
     .select("game_id, scorecard_id")
@@ -910,6 +983,11 @@ document.querySelector("#use-game-preset-default").addEventListener("click", asy
 });
 
 document.querySelector("#scorecards-list").addEventListener("click", async (event) => {
+  const setForGameButton = event.target.closest("[data-set-game-default-scorecard]");
+  if (setForGameButton) {
+    openGameDefaultDialog(setForGameButton.dataset.setGameDefaultScorecard);
+    return;
+  }
   const button = event.target.closest("[data-set-default-scorecard]");
   if (!button) return;
   const id = Number(button.dataset.setDefaultScorecard);
@@ -929,6 +1007,75 @@ document.querySelector("#scorecards-list").addEventListener("click", async (even
     message.classList.remove("error");
   }
   message.hidden = false;
+});
+
+document.querySelector("#close-game-default-dialog").addEventListener("click", () => {
+  document.querySelector("#game-default-dialog").close();
+});
+document.querySelector("#cancel-game-default-dialog").addEventListener("click", () => {
+  document.querySelector("#game-default-dialog").close();
+});
+document.querySelector("#game-default-game-search").addEventListener("input", (event) => {
+  renderGameDefaultGameResults(event.currentTarget.value);
+});
+document.querySelector("#game-default-game-results").addEventListener("click", (event) => {
+  const option = event.target.closest("[data-select-game-default-game]");
+  if (!option) return;
+  selectedGameDefaultGame = collectionGameOptions.find((game) => Number(game.game_id) === Number(option.dataset.selectGameDefaultGame)) || null;
+  renderGameDefaultGameResults(document.querySelector("#game-default-game-search").value);
+  updateGameDefaultDialogStatus();
+});
+document.querySelector("#save-game-default-in-dialog").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  if (!selectedGameDefaultGame || !selectedGameDefaultTemplateId) return;
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.from("user_game_scorecard_default").upsert({
+      user_id: profileUserId,
+      game_id: Number(selectedGameDefaultGame.game_id),
+      scorecard_id: Number(selectedGameDefaultTemplateId),
+    }, { onConflict: "user_id,game_id" });
+    if (error) throw error;
+    gameScorecardDefaults.set(Number(selectedGameDefaultGame.game_id), Number(selectedGameDefaultTemplateId));
+    renderScorecards(scorecardTemplates);
+    const message = document.querySelector("#scorecards-message");
+    const template = scorecardTemplates.find((item) => Number(item.scorecard_id) === Number(selectedGameDefaultTemplateId));
+    message.textContent = `${template?.scorecard?.name || "Scorecard"} is now the default for ${selectedGameDefaultGame.name}.`;
+    message.classList.remove("error");
+    message.hidden = false;
+    document.querySelector("#game-default-dialog").close();
+  } catch (error) {
+    const status = document.querySelector("#game-default-current-status");
+    status.textContent = error.message || "Could not set this game's default scorecard.";
+    status.classList.add("error");
+  } finally {
+    if (document.querySelector("#game-default-dialog").open) updateGameDefaultDialogStatus();
+    else button.disabled = false;
+  }
+});
+document.querySelector("#clear-game-default-in-dialog").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  if (!selectedGameDefaultGame) return;
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.from("user_game_scorecard_default")
+      .delete()
+      .eq("user_id", profileUserId)
+      .eq("game_id", Number(selectedGameDefaultGame.game_id));
+    if (error) throw error;
+    gameScorecardDefaults.delete(Number(selectedGameDefaultGame.game_id));
+    renderScorecards(scorecardTemplates);
+    document.querySelector("#scorecards-message").textContent = `Cleared the game-specific default for ${selectedGameDefaultGame.name}.`;
+    document.querySelector("#scorecards-message").classList.remove("error");
+    document.querySelector("#scorecards-message").hidden = false;
+    updateGameDefaultDialogStatus();
+  } catch (error) {
+    const status = document.querySelector("#game-default-current-status");
+    status.textContent = error.message || "Could not clear this game's default scorecard.";
+    status.classList.add("error");
+  } finally {
+    button.disabled = false;
+  }
 });
 
 document.querySelector("#begin-play").addEventListener("click", async () => {

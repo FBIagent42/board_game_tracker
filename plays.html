@@ -137,7 +137,7 @@
             <div class="scorecards-heading">
               <div>
                 <h2>Scorecard templates</h2>
-                <p class="intro">Set the scoring rows and how a winner is determined. Player columns will be created when you record a play.</p>
+                <p class="intro">Set the scoring rows and winner rule. Use “Set for a game” on a template to make it the default for games in your collection.</p>
               </div>
               <div class="scorecards-heading-actions">
                 <button id="use-game-preset-default" class="button-secondary" type="button">Use game preset by default</button>
@@ -174,6 +174,21 @@
         </div>
       </section>
     </main>
+
+    <dialog id="game-default-dialog" class="import-dialog game-default-dialog" aria-labelledby="game-default-title">
+      <button id="close-game-default-dialog" class="game-default-dialog-close" type="button" aria-label="Close">&times;</button>
+      <h2 id="game-default-title">Set a game default</h2>
+      <p id="game-default-template-summary" class="intro"></p>
+      <label for="game-default-game-search">Choose a game in your collection</label>
+      <input id="game-default-game-search" type="search" autocomplete="off" placeholder="Search your collection" />
+      <div id="game-default-game-results" class="play-game-results game-default-game-results" role="listbox" aria-label="Games in your collection"></div>
+      <p id="game-default-current-status" class="play-selection-summary" role="status">Select a game to continue.</p>
+      <div class="dialog-actions">
+        <button id="cancel-game-default-dialog" class="button-secondary" type="button">Cancel</button>
+        <button id="clear-game-default-in-dialog" class="button-secondary" type="button" hidden>Clear game default</button>
+        <button id="save-game-default-in-dialog" class="button-primary" type="button" disabled>Set as game default</button>
+      </div>
+    </dialog>
 
     <footer><span>Game Shelf</span><span>Game reference data: <a href="https://boardgamegeek.com/" target="_blank" rel="noreferrer">BoardGameGeek</a></span></footer>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

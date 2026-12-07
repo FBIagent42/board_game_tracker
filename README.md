@@ -109,7 +109,7 @@ The GitHub Pages app asks for a username, email, and password at signup; users s
 
 The auth migration has been applied and recorded in Supabase, and the `bgg-enrich`, `bgg-import-collection`, and `username-sign-in` Edge Functions are deployed. The BGG importer uses the existing `BGG_KEY` function secret; never place that key in `config.public.json` or browser code. The Supabase Auth Site URL and redirect URL should include `https://fbiagent42.github.io/board_game_tracker/`.
 
-The remaining release step is to publish the updated static site to GitHub Pages. The migration disables anonymous reads of user profiles and collections, so the currently published username-only page cannot read collections until the new site is pushed.
+GitHub Actions publishes the static site to GitHub Pages whenever a commit reaches `main` (or when the workflow is run manually). The workflow deploys only the website files and `config.public.json`; it does not publish the local secrets file, scripts, or data directory. The migration disables anonymous reads of user profiles and collections, so the published site must include the current sign-in page before users can read their collections.
 
 The old collection rows under application user ID 1 remain in the database but are no longer visible to anonymous visitors or automatically assigned to a new Auth account. A signed-in user can save a BGG username under Connect BGG and import that public collection; this does not authenticate with BGG or access a private collection. Adding a game from search uses a database function that preserves any play count already recorded for that game.
 

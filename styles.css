@@ -169,6 +169,11 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .import-dialog h2 { margin-bottom: 10px; font: 700 27px 'Playfair Display', Georgia, serif; }
 .import-dialog .intro { margin-bottom: 21px; font-size: 13px; }
 .import-dialog label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.game-default-dialog { position: relative; max-height: min(86vh, 720px); overflow: auto; }
+.game-default-dialog-close { position: absolute; top: 12px; right: 14px; width: 32px; height: 32px; border: 0; border-radius: 50%; color: var(--muted); background: transparent; font-size: 24px; line-height: 1; }
+.game-default-dialog-close:hover { color: var(--ink); background: #f0f2ec; }
+.game-default-dialog input { margin-bottom: 8px; }
+.game-default-dialog .dialog-actions { flex-wrap: wrap; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .dialog-actions .button-primary { min-height: 40px; }
 .search-view > .message { min-height: 20px; margin: 15px 2px 18px; }
@@ -293,6 +298,16 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .player-stats { display: flex; gap: 20px; color: var(--muted); font-size: 11px; text-align: right; }
 .player-stats strong { display: block; color: var(--ink); font: 600 18px 'Playfair Display', Georgia, serif; }
 .scorecard-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 10px; }
+.scorecard-template-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.scorecard-template-actions .play-card-meta { margin-right: 4px; }
+.scorecard-default-button { padding: 4px 2px; border: 0; color: var(--green); background: transparent; font-size: 10px; font-weight: 700; }
+.scorecard-default-button:hover:not(:disabled) { text-decoration: underline; }
+.scorecard-default-button:disabled { color: var(--muted); cursor: default; }
+.game-default-card-button { min-height: 31px; padding: 0 9px; color: var(--green-dark); background: #f7faf6; font-size: 10px; }
+.scorecard-game-defaults { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.game-default-game-results { max-height: 230px; margin-bottom: 10px; overflow-y: auto; }
+.game-default-game-results[hidden] { display: none; }
+.game-default-game-results [aria-selected="true"] { color: var(--green-dark); background: #eef4ec; font-weight: 700; }
 .scorecard-card .scorecard-json { margin-bottom: 0; }
 .scorecards-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
 .scorecards-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

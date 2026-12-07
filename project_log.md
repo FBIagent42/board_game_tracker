@@ -15,6 +15,6 @@
 | 12/01/2026 | Colaborated and presented in class with other students. Also added player and game details display | 1.5   |
 | 12/06/2026 | Created scorecard template | 0.5   |
 | 12/06/2026 | Added basic play recording  | 1.5   |
-| 12/07/2026 | Added basic play recording  | 1.0   |
+| 12/07/2026 | Fixed play recording  | 1.0   |
 | **Total** |                           | **[20.5](#SUM(C1:C16))** |
 
