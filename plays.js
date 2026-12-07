@@ -52,10 +52,6 @@ function emptyState(title, description) {
   return state;
 }
 
-function scorecardPre(data) {
-  return node("pre", "scorecard-json", JSON.stringify(data, null, 2));
-}
-
 function formatDate(value) {
   if (!value) return "Date not recorded";
   const date = new Date(value);
@@ -153,11 +149,6 @@ function renderPlayCard(play, gamesById, playersById, resultsByPlayId, scorecard
     card.append(list);
   }
 
-  if (scorecard) {
-    const details = node("details", "scorecard-inline");
-    details.append(node("summary", "", "View scorecard data"), scorecardPre(scorecard.scorecard));
-    card.append(details);
-  }
   return card;
 }
 

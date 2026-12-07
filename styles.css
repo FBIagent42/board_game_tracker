@@ -294,9 +294,6 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .result-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .winner-badge { padding: 3px 6px; border-radius: 20px; color: #31583f; background: #e1eee3; font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .result-score { color: var(--muted); font-variant-numeric: tabular-nums; }
-.scorecard-inline { margin-top: 14px; color: var(--green-dark); font-size: 11px; }
-.scorecard-inline summary { cursor: pointer; font-weight: 600; }
-.scorecard-json { max-height: 340px; overflow: auto; margin: 10px 0 0; padding: 13px; border-radius: 7px; color: #e8eee7; background: #26372d; font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .player-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .player-card h2 { margin: 0 0 4px; font: 600 18px 'Playfair Display', Georgia, serif; }
 .player-card p { margin: 0; color: var(--muted); font-size: 11px; }
@@ -313,7 +310,6 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .game-default-game-results { max-height: 230px; margin-bottom: 10px; overflow-y: auto; }
 .game-default-game-results[hidden] { display: none; }
 .game-default-game-results [aria-selected="true"] { color: var(--green-dark); background: #eef4ec; font-weight: 700; }
-.scorecard-card .scorecard-json { margin-bottom: 0; }
 .scorecards-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
 .scorecards-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .scorecards-heading h2 { margin: 0 0 5px; font: 600 24px 'Playfair Display', Georgia, serif; }
