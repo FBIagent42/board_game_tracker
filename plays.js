@@ -71,6 +71,16 @@ function formatScore(score) {
   return `Score ${score}`;
 }
 
+function isSavedPlayComplete(results, scorecardRows) {
+  if (!results.length) return false;
+  const allTotalsRecorded = results.every((result) => result.score !== null && result.score !== undefined && Number.isFinite(Number(result.score)));
+  if (allTotalsRecorded) return true;
+  return scorecardRows.length > 0 && results.every((result) => {
+    const breakdown = result.score_breakdown || {};
+    return scorecardRows.every((row) => Object.hasOwn(breakdown, String(row.id)));
+  });
+}
+
 async function checked(query) {
   const { data, error } = await query;
   if (error) throw error;
@@ -104,9 +114,10 @@ function renderPlayCard(play, gamesById, playersById, resultsByPlayId, scorecard
   const resultRows = resultsByPlayId.get(Number(play.play_id)) || [];
   const scorecard = scorecardsById.get(Number(play.scorecard_id));
   const scorecardRows = Array.isArray(scorecard?.scorecard?.rows) ? scorecard.scorecard.rows : [];
+  const playIsComplete = isSavedPlayComplete(resultRows, scorecardRows);
   const cardActions = node("div", "play-card-actions");
-  const meta = node("span", "play-card-meta", `${resultRows.length} ${resultRows.length === 1 ? "player" : "players"}`);
-  const edit = node("button", "text-button", "Edit play");
+  const meta = node("span", "play-card-meta", `${playIsComplete ? "" : "In progress · "}${resultRows.length} ${resultRows.length === 1 ? "player" : "players"}`);
+  const edit = node("button", "button-secondary play-edit-button", "Edit play");
   edit.type = "button";
   edit.dataset.editPlay = play.play_id;
   cardActions.append(meta, edit);
@@ -571,7 +582,6 @@ function renderPlayScoreMatrix() {
       const input = document.createElement("input");
       input.type = "number";
       input.step = "any";
-      input.required = true;
       input.inputMode = "decimal";
       input.setAttribute("aria-label", `${row.name || "Score"} for ${player.name}`);
       input.dataset.scorePlayer = String(player.player_id);
@@ -695,9 +705,8 @@ async function saveCurrentPlay() {
     const scores = {};
     for (const row of rows) {
       const value = scoreValues[String(player.player_id)]?.[String(row.id)];
-      if (value === undefined || value === "" || !Number.isFinite(Number(value))) {
-        return showPlayFormError(`Enter a score for ${player.name} in every row.`);
-      }
+      if (value === undefined || value === "") continue;
+      if (!Number.isFinite(Number(value))) return showPlayFormError(`Enter a valid number for ${player.name} in ${row.name || "each score row"}.`);
       scores[String(row.id)] = Number(value);
     }
     const participant = { player_id: Number(player.player_id), scores };
@@ -705,8 +714,12 @@ async function saveCurrentPlay() {
     participants.push(participant);
   }
 
+  const playIsComplete = participants.every((participant) => Object.keys(participant.scores).length === rows.length);
+
   const button = document.querySelector("#save-play");
-  const buttonLabel = editingPlayId ? "Update play" : "Save play";
+  const buttonLabel = playIsComplete
+    ? (editingPlayId ? "Update play" : "Save play")
+    : (editingPlayId ? "Save progress" : "Save partial play");
   button.disabled = true;
   button.textContent = editingPlayId ? "Updating…" : "Saving…";
   document.querySelector("#play-form-error").hidden = true;
@@ -724,7 +737,9 @@ async function saveCurrentPlay() {
     const message = document.querySelector("#play-message");
     try {
       await loadPageData();
-      message.textContent = wasEditing ? "Play updated." : "Play saved.";
+      message.textContent = playIsComplete
+        ? (wasEditing ? "Play updated." : "Play saved.")
+        : "Play saved in progress. Use Edit play to add or finish scores later.";
       message.classList.remove("error");
     } catch (refreshError) {
       message.textContent = `${wasEditing ? "Play updated" : "Play saved"}, but the list could not be refreshed: ${refreshError.message || "try reloading the page."}`;

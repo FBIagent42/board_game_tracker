@@ -268,7 +268,8 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .play-standing.leader { border-color: #b9cfbd; color: var(--green-dark); background: #eff5ef; }
 .play-standing-place { color: var(--orange); }
 .play-standing-score { font-weight: 700; font-variant-numeric: tabular-nums; }
-.play-save-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.play-save-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; }
+.play-save-actions .play-selection-summary { margin: 0; }
 .players-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0 0 18px; }
 .players-heading h2 { margin: 0 0 5px; font: 600 24px 'Playfair Display', Georgia, serif; }
 .players-heading .intro { margin: 0; color: var(--muted); font-size: 12px; }
@@ -280,6 +281,8 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .play-card-heading h2, .scorecard-card h2 { margin: 0; font: 600 20px 'Playfair Display', Georgia, serif; }
 .play-date { margin: 0 0 6px; color: var(--orange); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .play-card-meta { color: var(--muted); font-size: 11px; }
+.play-card-actions { display: flex; align-items: center; gap: 10px; }
+.play-edit-button { min-height: 33px; padding: 0 10px; font-size: 10px; }
 .results-list { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
 .result-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 9px 11px; border-radius: 7px; background: #f5f5ef; font-size: 12px; }
 .result-row-identity { display: grid; gap: 6px; min-width: 0; }

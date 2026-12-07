@@ -258,6 +258,8 @@ declare
   v_score numeric;
   v_total numeric;
   v_breakdown jsonb;
+  v_player_complete boolean;
+  v_play_complete boolean := true;
   v_computed jsonb := '[]'::jsonb;
   v_best numeric;
   v_result jsonb;
@@ -341,17 +343,20 @@ begin
       end if;
     end if;
     if jsonb_typeof(v_player -> 'scores') is distinct from 'object' then
-      raise exception 'Each player needs a score for every scoring row.';
+      raise exception 'Player scores must be an object.';
     end if;
 
     v_total := 0;
     v_breakdown := '{}'::jsonb;
+    v_player_complete := true;
     for v_row in select value from jsonb_array_elements(v_rows)
     loop
       v_row_id := v_row ->> 'id';
       v_score_text := v_player -> 'scores' ->> v_row_id;
       if v_score_text is null or btrim(v_score_text) = '' then
-        raise exception 'Enter a score for every player and scoring row.';
+        v_player_complete := false;
+        v_play_complete := false;
+        continue;
       end if;
       begin
         v_score := v_score_text::numeric;
@@ -362,14 +367,18 @@ begin
       v_breakdown := v_breakdown || jsonb_build_object(v_row_id, v_score);
     end loop;
     v_computed := v_computed || jsonb_build_array(jsonb_build_object(
-      'player_id', v_player_id, 'score', v_total, 'score_breakdown', v_breakdown
+      'player_id', v_player_id,
+      'score', case when v_player_complete then to_jsonb(v_total) else 'null'::jsonb end,
+      'score_breakdown', v_breakdown
     ));
   end loop;
 
-  if v_rule = 'highest' then
-    select max((value ->> 'score')::numeric) into v_best from jsonb_array_elements(v_computed);
-  else
-    select min((value ->> 'score')::numeric) into v_best from jsonb_array_elements(v_computed);
+  if v_play_complete then
+    if v_rule = 'highest' then
+      select max((value ->> 'score')::numeric) into v_best from jsonb_array_elements(v_computed);
+    else
+      select min((value ->> 'score')::numeric) into v_best from jsonb_array_elements(v_computed);
+    end if;
   end if;
   if p_play_id is null then
     insert into public.play(user_id, game_id, scorecard_id, played_at)
@@ -390,7 +399,7 @@ begin
     insert into public.play_player(user_id, play_id, player_id, score, score_breakdown, is_winner)
     values (v_user_id, v_saved_play_id, (v_result ->> 'player_id')::bigint,
       (v_result ->> 'score')::numeric, v_result -> 'score_breakdown',
-      (v_result ->> 'score')::numeric = v_best);
+      case when v_play_complete then (v_result ->> 'score')::numeric = v_best else null end);
   end loop;
   return v_saved_play_id;
 end;
