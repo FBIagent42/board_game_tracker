@@ -17,6 +17,7 @@ let editingPlayId = null;
 let editingPlayedAt = null;
 let gameSearchRequest = 0;
 let playGameSearchCache = [];
+let collectionGameIds = new Set();
 let pendingPlayers = [];
 let nextPendingPlayerId = -1;
 
@@ -289,6 +290,7 @@ function renderGameScorecardDefaultStatus() {
   const selectedTemplate = getSelectedPlayScorecard();
   if (!selectedGame) {
     status.textContent = "Choose a game to view or set its default. Game defaults take precedence over the collection default.";
+    setButton.textContent = "Choose a game first";
     setButton.disabled = true;
     clearButton.hidden = true;
     return;
@@ -306,7 +308,14 @@ function renderGameScorecardDefaultStatus() {
     status.textContent = "No custom default is set. The one-round, highest-score game preset will be used.";
   }
   clearButton.hidden = !gameDefault;
-  setButton.disabled = !selectedTemplate?.scorecard_id || Number(selectedTemplate.scorecard_id) === gameDefaultId;
+  const isCurrentDefault = selectedTemplate?.scorecard_id
+    && Number(selectedTemplate.scorecard_id) === gameDefaultId;
+  setButton.disabled = !selectedTemplate?.scorecard_id || Boolean(isCurrentDefault);
+  setButton.textContent = isCurrentDefault
+    ? "This is the game's default"
+    : selectedTemplate?.scorecard_id
+      ? `Set selected template as ${selectedGame.name}'s default`
+      : "Choose a saved template to set a game default";
 }
 
 function getSelectedPlayScorecard() {
@@ -360,10 +369,12 @@ async function searchGamesForPlay(query) {
     renderPlayGameResults([]);
     return;
   }
-  const { data, error } = await supabaseClient.from("game")
-    .select("game_id, name, year_published")
-    .ilike("name", `%${normalized}%`)
-    .order("name", { ascending: true })
+  const { data, error } = await supabaseClient.from("user_collection")
+    .select("game_id, game:game!inner(game_id, name, year_published)")
+    .eq("user_id", profileUserId)
+    .eq("own", true)
+    .ilike("game.name", `%${normalized}%`)
+    .order("name", { ascending: true, referencedTable: "game" })
     .limit(20);
   if (error) {
     if (requestId !== gameSearchRequest) return;
@@ -372,11 +383,14 @@ async function searchGamesForPlay(query) {
     return;
   }
   if (requestId !== gameSearchRequest || document.querySelector("#play-game-search").value.trim() !== normalized) return;
-  playGameSearchCache = data || [];
-  renderPlayGameResults(data || []);
-  if (!data?.length) {
+  playGameSearchCache = (data || [])
+    .map((item) => Array.isArray(item.game) ? item.game[0] : item.game)
+    .filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  renderPlayGameResults(playGameSearchCache);
+  if (!playGameSearchCache.length) {
     container.hidden = false;
-    container.append(node("p", "play-selection-summary", "No matching games found."));
+    container.append(node("p", "play-selection-summary", "No matching games in your collection."));
   }
 }
 
@@ -676,12 +690,15 @@ async function loadPageData() {
     : Number(profileResponse.data.default_scorecard_id);
   document.querySelector("#plays-welcome").textContent = `Your play history, players, and scorecards, ${profileResponse.data.username}.`;
 
-  const [plays, players, scorecards, results] = await Promise.all([
+  const [plays, players, scorecards, results, collectionGames] = await Promise.all([
     checked(supabaseClient.from("play").select("play_id, game_id, scorecard_id, played_at").eq("user_id", userId).order("played_at", { ascending: false })),
     checked(supabaseClient.from("player").select("player_id, name").eq("user_id", userId).order("name", { ascending: true })),
     checked(supabaseClient.from("scorecard").select("scorecard_id, scorecard, created_at").eq("user_id", userId).order("created_at", { ascending: false })),
     checked(supabaseClient.from("play_player").select("play_id, player_id, score, score_breakdown, is_winner").eq("user_id", userId)),
+    checked(supabaseClient.from("user_collection").select("game_id").eq("user_id", userId).eq("own", true)),
   ]);
+
+  collectionGameIds = new Set(collectionGames.map((item) => Number(item.game_id)));
 
   const gameDefaults = await checked(supabaseClient.from("user_game_scorecard_default")
     .select("game_id, scorecard_id")
@@ -720,6 +737,30 @@ async function loadPageData() {
   renderPlays(plays, gamesById, playersById, resultsByPlayId, scorecardsById);
   renderPlayers(players, resultsByPlayerId);
   renderScorecards(scorecards);
+}
+
+async function openRequestedCollectionGamePlay() {
+  const params = new URLSearchParams(window.location.search);
+  const gameId = Number(params.get("recordGameId"));
+  if (!Number.isSafeInteger(gameId) || gameId <= 0) return;
+  window.history.replaceState({}, "", window.location.pathname);
+  const playsView = viewOptions.find((option) => option.dataset.playsView === "panel-plays");
+  if (playsView) activateView(playsView);
+  if (!collectionGameIds.has(gameId)) {
+    const message = document.querySelector("#play-message");
+    message.textContent = "That game is not in your collection. Add it before recording a play.";
+    message.classList.add("error");
+    message.hidden = false;
+    return;
+  }
+  const { data: game, error } = await supabaseClient.from("game")
+    .select("game_id, name, year_published")
+    .eq("game_id", gameId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!game) throw new Error("Could not load that game from your collection.");
+  await openPlayEditor();
+  choosePlayGame(game);
 }
 
 function activateView(option) {
@@ -1004,6 +1045,7 @@ document.querySelector("#plays-list").addEventListener("click", (event) => {
     await loadPageData();
     loadingMessage.hidden = true;
     content.hidden = false;
+    await openRequestedCollectionGamePlay();
   } catch (error) {
     loadingMessage.hidden = true;
     errorMessage.textContent = error.message || "Could not load your play records.";

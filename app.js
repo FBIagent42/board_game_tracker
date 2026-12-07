@@ -551,6 +551,7 @@ function showGameDetails(game) {
   }
 
   document.querySelector("#game-detail-title").textContent = game.name;
+  document.querySelector("#record-game-play").dataset.gameId = String(game.id);
   document.querySelector("#game-detail-year").textContent = game.year_published ? `Released ${game.year_published}` : "Release year not listed";
   document.querySelector("#game-detail-type").textContent = game.is_expansion === true
     ? "Expansion"
@@ -619,6 +620,11 @@ grid.addEventListener("keydown", (event) => {
   showGameDetails(games.find((game) => Number(game.id) === Number(card.dataset.gameId)));
 });
 document.querySelector("#close-game-details").addEventListener("click", () => gameDetailDialog.close());
+document.querySelector("#record-game-play").addEventListener("click", (event) => {
+  const gameId = Number(event.currentTarget.dataset.gameId);
+  if (!Number.isSafeInteger(gameId) || gameId <= 0) return;
+  window.location.href = `plays.html?recordGameId=${encodeURIComponent(gameId)}`;
+});
 gameDetailDialog.addEventListener("click", (event) => {
   if (event.target === gameDetailDialog) gameDetailDialog.close();
 });
