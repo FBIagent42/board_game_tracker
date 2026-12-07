@@ -120,7 +120,11 @@ function renderPlayCard(play, gamesById, playersById, resultsByPlayId, scorecard
   const edit = node("button", "button-secondary play-edit-button", "Edit play");
   edit.type = "button";
   edit.dataset.editPlay = play.play_id;
-  cardActions.append(meta, edit);
+  const remove = node("button", "button-secondary play-delete-button", "Delete");
+  remove.type = "button";
+  remove.dataset.deletePlay = play.play_id;
+  remove.setAttribute("aria-label", `Delete ${game?.name || "this"} play`);
+  cardActions.append(meta, edit, remove);
   heading.append(titleBlock, cardActions);
   card.append(heading);
 
@@ -1179,10 +1183,48 @@ document.querySelector("#build-play-scorecard").addEventListener("click", () => 
   document.querySelector("#play-scoring-area").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 document.querySelector("#save-play").addEventListener("click", () => void saveCurrentPlay());
-document.querySelector("#plays-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-edit-play]");
-  if (!button) return;
-  const play = playsById.get(Number(button.dataset.editPlay));
+document.querySelector("#plays-list").addEventListener("click", async (event) => {
+  const deleteButton = event.target.closest("[data-delete-play]");
+  if (deleteButton) {
+    const playId = Number(deleteButton.dataset.deletePlay);
+    const play = playsById.get(playId);
+    if (!play) return;
+    const gameName = gamesById.get(Number(play.game_id))?.name || "this game";
+    const shouldDelete = window.confirm(`Delete the ${formatDate(play.played_at)} play of ${gameName}? Its player scores will also be deleted.`);
+    if (!shouldDelete) return;
+
+    const message = document.querySelector("#play-message");
+    deleteButton.disabled = true;
+    deleteButton.textContent = "Deleting…";
+    let deleted = false;
+    try {
+      const { error } = await supabaseClient.from("play")
+        .delete()
+        .eq("user_id", profileUserId)
+        .eq("play_id", playId);
+      if (error) throw error;
+      deleted = true;
+      await loadPageData();
+      message.textContent = "Play deleted.";
+      message.classList.remove("error");
+      message.hidden = false;
+    } catch (error) {
+      message.textContent = deleted
+        ? `Play deleted, but the list could not be refreshed: ${error.message || "reload the page to see the update."}`
+        : error.message || "Could not delete this play.";
+      message.classList.add("error");
+      message.hidden = false;
+      if (deleteButton.isConnected) {
+        deleteButton.disabled = false;
+        deleteButton.textContent = "Delete";
+      }
+    }
+    return;
+  }
+
+  const editButton = event.target.closest("[data-edit-play]");
+  if (!editButton) return;
+  const play = playsById.get(Number(editButton.dataset.editPlay));
   if (play) void openPlayEditor(play).catch((error) => {
     const message = document.querySelector("#play-message");
     message.textContent = error.message || "Could not open this play.";

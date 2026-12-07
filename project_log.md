@@ -16,5 +16,6 @@
 | 12/06/2026 | Created scorecard template | 0.5   |
 | 12/06/2026 | Added basic play recording  | 1.5   |
 | 12/07/2026 | Fixed play recording  | 1.0   |
+| 12/07/2026 | Added a way to delete plays  | 0.5   |
 | **Total** |                           | **[20.5](#SUM(C1:C16))** |
 
