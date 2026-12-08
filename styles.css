@@ -240,6 +240,13 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .play-game-result:hover { background: #f3f5f1; }
 .play-game-year { flex: 0 0 auto; color: var(--muted); font-size: 10px; }
 .play-selection-summary { margin: 10px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.play-expansion-picker { margin-top: 14px; padding-top: 13px; border-top: 1px solid #eff0eb; }
+.play-selected-expansions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.play-expansion-chip { min-width: 0; padding: 6px 8px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #dce4dc; border-radius: 7px; color: var(--green-dark); background: #f7faf6; font-size: 10px; }
+.play-expansion-remove { padding: 2px 0; border: 0; color: var(--muted); background: transparent; font-size: 9px; text-decoration: underline; }
+.play-expansion-remove:hover { color: #a84236; }
+.play-card-expansions { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.play-card-expansions strong { color: var(--green-dark); }
 .play-game-default-actions { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .game-scorecard-default-button { min-height: 33px; padding: 0 10px; font-size: 10px; text-align: left; }
 .play-game-default-actions .text-button { padding: 2px 0; border: 0; color: var(--green); background: transparent; font-size: 10px; font-weight: 700; text-align: left; }

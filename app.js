@@ -551,7 +551,9 @@ function showGameDetails(game) {
   }
 
   document.querySelector("#game-detail-title").textContent = game.name;
-  document.querySelector("#record-game-play").dataset.gameId = String(game.id);
+  const recordPlayButton = document.querySelector("#record-game-play");
+  recordPlayButton.dataset.gameId = String(game.id);
+  recordPlayButton.hidden = game.is_expansion !== false;
   document.querySelector("#game-detail-year").textContent = game.year_published ? `Released ${game.year_published}` : "Release year not listed";
   document.querySelector("#game-detail-type").textContent = game.is_expansion === true
     ? "Expansion"

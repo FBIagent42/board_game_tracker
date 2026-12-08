@@ -145,6 +145,16 @@ create table if not exists public.play_player (
   foreign key (user_id, player_id)
     references public.player(user_id, player_id) on delete cascade
 );
+create table if not exists public.play_expansion (
+  user_id bigint not null,
+  play_id bigint not null,
+  expansion_game_id bigint not null references public.game(game_id) on delete cascade,
+  primary key (user_id, play_id, expansion_game_id),
+  foreign key (user_id, play_id)
+    references public.play(user_id, play_id) on delete cascade
+);
+create index if not exists play_expansion_user_game_idx
+  on public.play_expansion(user_id, expansion_game_id);
 alter table public.play_player
   add column if not exists score_breakdown jsonb not null default '{}'::jsonb;
 do $$
@@ -404,6 +414,63 @@ begin
   return v_saved_play_id;
 end;
 $$;
+create or replace function public.save_play_with_expansions(
+  p_play_id bigint,
+  p_game_id bigint,
+  p_scorecard_id bigint,
+  p_played_at timestamptz,
+  p_participants jsonb,
+  p_expansion_game_ids bigint[] default '{}'::bigint[]
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_user_id bigint := public.current_app_user_id();
+  v_saved_play_id bigint;
+  v_expansion_count integer;
+  v_unique_expansion_count integer;
+begin
+  if v_user_id is null then
+    raise exception 'A signed-in application profile is required.';
+  end if;
+  if not exists (
+    select 1 from public.game
+    where game_id = p_game_id and is_expansion is false
+  ) then
+    raise exception 'Choose a base game. Expansions must be added to a base game.';
+  end if;
+
+  select count(*)::integer, count(distinct expansion_game_id)::integer
+  into v_expansion_count, v_unique_expansion_count
+  from unnest(coalesce(p_expansion_game_ids, '{}'::bigint[])) as requested(expansion_game_id);
+  if v_expansion_count <> v_unique_expansion_count then
+    raise exception 'An expansion can only be selected once.';
+  end if;
+  if exists (
+    select 1
+    from unnest(coalesce(p_expansion_game_ids, '{}'::bigint[])) as requested(expansion_game_id)
+    left join public.game as expansion on expansion.game_id = requested.expansion_game_id
+    where expansion.game_id is null or expansion.is_expansion is distinct from true
+  ) then
+    raise exception 'Every selected add-on must be a listed expansion.';
+  end if;
+
+  v_saved_play_id := public.save_play_with_scores(
+    p_play_id, p_game_id, p_scorecard_id, p_played_at, p_participants
+  );
+
+  delete from public.play_expansion
+  where user_id = v_user_id and play_id = v_saved_play_id;
+  insert into public.play_expansion(user_id, play_id, expansion_game_id)
+  select v_user_id, v_saved_play_id, requested.expansion_game_id
+  from unnest(coalesce(p_expansion_game_ids, '{}'::bigint[])) as requested(expansion_game_id);
+
+  return v_saved_play_id;
+end;
+$$;
 create index if not exists game_name_idx on public.game using gin (to_tsvector('simple', name));
 create index if not exists game_mechanic_name_idx on public.game_mechanic(mechanic_name);
 create index if not exists game_subcategory_name_idx on public.game_subcategory(subcategory_name);
@@ -420,6 +487,7 @@ alter table public.scorecard enable row level security;
 alter table public.user_game_scorecard_default enable row level security;
 alter table public.play enable row level security;
 alter table public.play_player enable row level security;
+alter table public.play_expansion enable row level security;
 drop policy if exists website_read_games on public.game;
 create policy website_read_games on public.game for select to anon using (true);
 drop policy if exists website_read_users on public."user";
@@ -449,11 +517,18 @@ create policy user_owns_play_player_rows on public.play_player
   for all to authenticated
   using (user_id = (select public.current_app_user_id()))
   with check (user_id = (select public.current_app_user_id()));
-revoke all on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player from anon;
+drop policy if exists user_owns_play_expansion_rows on public.play_expansion;
+create policy user_owns_play_expansion_rows on public.play_expansion
+  for all to authenticated
+  using (user_id = (select public.current_app_user_id()))
+  with check (user_id = (select public.current_app_user_id()));
+revoke all on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player, public.play_expansion from anon;
 grant select, insert, update, delete on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player to authenticated;
+grant select on table public.play_expansion to authenticated;
 grant update (default_scorecard_id) on public."user" to authenticated;
-revoke all on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) from public, anon;
-grant execute on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) to authenticated;
+revoke all on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) from public, anon, authenticated;
+revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) from public, anon;
+grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;

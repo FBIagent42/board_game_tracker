@@ -8,7 +8,7 @@
     <title>Plays - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="plays.js?v=20261207-stats-cleanup" defer></script>
+    <script src="plays.js?v=20261207-play-expansions" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -70,10 +70,16 @@
               <div class="play-setup-grid">
                 <section class="play-setup-section" aria-labelledby="play-game-heading">
                   <h3 id="play-game-heading">1. Choose a game</h3>
-                  <label class="play-field-label" for="play-game-search">Search your collection</label>
-                  <input id="play-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Type a game name" />
+                  <label class="play-field-label" for="play-game-search">Search base games in your collection</label>
+                  <input id="play-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Type a base game name" />
                   <div id="play-game-results" class="play-game-results" role="listbox" aria-label="Game search results"></div>
                   <p id="play-selected-game" class="play-selection-summary" hidden></p>
+                  <div id="play-expansion-picker" class="play-expansion-picker" hidden>
+                    <label class="play-field-label" for="play-expansion-search">Add expansions (optional)</label>
+                    <input id="play-expansion-search" class="play-text-input" type="search" autocomplete="off" placeholder="Search the expansion catalog" />
+                    <div id="play-expansion-results" class="play-game-results" role="listbox" aria-label="Expansion search results" hidden></div>
+                    <div id="play-selected-expansions" class="play-selected-expansions" aria-live="polite"></div>
+                  </div>
                 </section>
                 <section class="play-setup-section" aria-labelledby="play-players-heading">
                   <div class="play-section-heading">
