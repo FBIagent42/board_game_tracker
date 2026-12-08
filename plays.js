@@ -654,7 +654,6 @@ function closePlayEditor() {
     const pendingIds = new Set(pendingPlayers.map((player) => Number(player.player_id)));
     rosterPlayers = rosterPlayers.filter((player) => !pendingIds.has(Number(player.player_id)));
     for (const id of pendingIds) selectedPlayerIds.delete(id);
-    document.querySelector("#players-count").textContent = rosterPlayers.length;
     renderPlayers(rosterPlayers, resultsByPlayerId);
   }
   pendingPlayers = [];
@@ -814,9 +813,6 @@ async function loadPageData() {
     if (result.is_winner) stats.wins += 1;
   }
 
-  document.querySelector("#plays-count").textContent = plays.length;
-  document.querySelector("#players-count").textContent = players.length;
-  document.querySelector("#scorecards-count").textContent = scorecards.filter((item) => item.scorecard?.preset !== "game-default").length;
   renderPlays(plays, gamesById, playersById, resultsByPlayId, scorecardsById);
   renderPlayers(players, resultsByPlayerId);
   renderScorecards(scorecards);
