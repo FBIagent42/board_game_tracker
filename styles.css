@@ -92,7 +92,9 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .search-box input { flex: 1; width: 100%; border: 0; outline: 0; background: transparent; font-size: 12px; }
 .sort-control { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
 .sort-control select { padding: 9px 28px 9px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); font-size: 12px; }
-.catalog-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 12px; }
+.catalog-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.catalog-random-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #f8f9f5; }
+.random-filter-heading { color: var(--green-dark); font-size: 10px; font-weight: 700; }
 .facet-filter { position: relative; z-index: 2; }
 .facet-toggle { min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); font-size: 11px; font-weight: 600; }
 .facet-toggle:hover, .facet-toggle[aria-expanded="true"] { border-color: var(--green); color: var(--green-dark); }
@@ -466,6 +468,9 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .facet-toggle { width: 100%; text-align: left; }
   .facet-popover { left: 0; right: auto; width: 100%; }
   .catalog-toolbar { align-items: stretch; flex-direction: column; }
+  .catalog-random-controls { align-items: stretch; flex-direction: column; }
+  .catalog-random-controls .sort-control { justify-content: space-between; }
+  .catalog-random-controls .random-collection-button { justify-content: center; }
   .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .game-cover { height: 155px; }
   .catalog-card .game-cover { height: 155px; }

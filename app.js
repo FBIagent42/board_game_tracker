@@ -494,21 +494,6 @@ function getFilteredCollectionGames() {
   const sortBy = sortSelect.value;
   const searched = games.filter((game) => game.name.toLocaleLowerCase().includes(search));
   let expandedFiltered = filterGamesByExpansion(searched, collectionExpansionFilter.value);
-  const playerValue = document.querySelector("#random-game-player-filter").value;
-  if (playerValue !== "") {
-    const playerCount = Number(playerValue);
-    expandedFiltered = expandedFiltered.filter((game) =>
-      (game.min_players === null || game.min_players === undefined || Number(game.min_players) <= playerCount)
-      && (game.max_players === null || game.max_players === undefined || Number(game.max_players) >= playerCount));
-  }
-  const timeValue = document.querySelector("#random-game-time-filter").value;
-  if (timeValue !== "") {
-    const maxPlaytime = Number(timeValue);
-    expandedFiltered = expandedFiltered.filter((game) => {
-      const playtime = Number(game.community_max_playtime || game.manufacturer_playtime || game.community_min_playtime);
-      return !Number.isFinite(playtime) || playtime <= 0 || playtime <= maxPlaytime;
-    });
-  }
   const filtered = filterGamesByFacets(expandedFiltered, "collection", collectionClassifications);
   filtered.sort((a, b) => {
     const facetScore = facetMatchScore(b, "collection", collectionClassifications)
@@ -543,12 +528,12 @@ function randomGameMatchesFilters(game, classifications, filters) {
 }
 
 async function fetchRandomCatalogGame() {
-  const button = document.querySelector("#random-collection-game");
+  const button = document.querySelector("#random-catalog-game");
   const filters = {
-    query: searchInput.value.trim(),
-    expansion: collectionExpansionFilter.value,
-    categories: [...facetSelections.collection.categories],
-    mechanics: [...facetSelections.collection.mechanics],
+    query: catalogInput.value.trim(),
+    expansion: catalogExpansionFilter.value,
+    categories: [...facetSelections.catalog.categories],
+    mechanics: [...facetSelections.catalog.mechanics],
     playerCount: document.querySelector("#random-game-player-filter").value === ""
       ? null
       : Number(document.querySelector("#random-game-player-filter").value),
@@ -567,7 +552,7 @@ async function fetchRandomCatalogGame() {
   let enrichmentCount = 0;
   button.disabled = true;
   button.textContent = "Finding a game…";
-  showMessage(collectionMessage, "Finding and checking a random game from the full catalog…");
+  showMessage(catalogStatus, "Finding and checking a random game from the full catalog…");
   try {
     for (let batchNumber = 0; batchNumber < maxBatches; batchNumber += 1) {
       const { data, error } = await supabaseClient.rpc("random_catalog_game", {
@@ -640,7 +625,7 @@ async function fetchRandomCatalogGame() {
         const ownedGame = games.find((game) => Number(game.id) === gameId);
         const game = { ...matched, id: gameId, plays: ownedGame?.plays || 0 };
         collectionClassifications.set(gameId, classifications.get(gameId) || { categories: [], mechanics: [] });
-        showMessage(collectionMessage, batchEnrichmentWarning
+        showMessage(catalogStatus, batchEnrichmentWarning
           ? `Random pick: ${game.name}. ${batchEnrichmentWarning}`
           : enrichmentCount
             ? `Random pick: ${game.name}. BGG data was refreshed for games considered during this search.`
@@ -648,18 +633,18 @@ async function fetchRandomCatalogGame() {
         showGameDetails(game);
         return;
       }
-      showMessage(collectionMessage, `No confirmed match yet; checking another random group (${excludedGameIds.size} checked)…`);
+      showMessage(catalogStatus, `No confirmed match yet; checking another random group (${excludedGameIds.size} checked)…`);
     }
 
-    showMessage(collectionMessage, anyEnrichmentFailure
+    showMessage(catalogStatus, anyEnrichmentFailure
       ? `Could not confirm a game matching your filters because some BGG attributes could not be refreshed. Try again or broaden your filters.`
       : `No game matched all active filters after checking ${excludedGameIds.size} candidates. Try broader filters.`,
     anyEnrichmentFailure);
   } catch (error) {
-    showMessage(collectionMessage, error.message || "Could not pick a random game from the catalog.", true);
+    showMessage(catalogStatus, error.message || "Could not pick a random game from the catalog.", true);
   } finally {
     button.disabled = false;
-    button.innerHTML = '<span aria-hidden="true">🎲</span> Random game';
+    button.innerHTML = '<span aria-hidden="true">🎲</span> Let fate decide';
   }
 }
 
@@ -1056,9 +1041,7 @@ catalogInput.addEventListener("input", () => {
 searchInput.addEventListener("input", renderCollection);
 sortSelect.addEventListener("change", renderCollection);
 collectionExpansionFilter.addEventListener("change", renderCollection);
-document.querySelector("#random-game-player-filter").addEventListener("change", renderCollection);
-document.querySelector("#random-game-time-filter").addEventListener("change", renderCollection);
-document.querySelector("#random-collection-game").addEventListener("click", fetchRandomCatalogGame);
+document.querySelector("#random-catalog-game").addEventListener("click", fetchRandomCatalogGame);
 catalogExpansionFilter.addEventListener("change", () => {
   clearTimeout(searchTimer);
   searchCatalog(catalogInput.value);
