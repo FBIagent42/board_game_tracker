@@ -513,6 +513,15 @@ function getFilteredCollectionGames() {
     if (sortBy === "plays_desc") return b.plays - a.plays || a.name.localeCompare(b.name);
     if (sortBy === "year_asc") return (a.year_published || 0) - (b.year_published || 0) || a.name.localeCompare(b.name);
     if (sortBy === "year_desc") return (b.year_published || 0) - (a.year_published || 0) || a.name.localeCompare(b.name);
+    if (sortBy === "rank_asc" || sortBy === "rank_desc") {
+      const rankA = Number(a.bgg_rank) > 0 ? Number(a.bgg_rank) : null;
+      const rankB = Number(b.bgg_rank) > 0 ? Number(b.bgg_rank) : null;
+      if (rankA === null || rankB === null) {
+        if (rankA !== rankB) return rankA === null ? 1 : -1;
+        return a.name.localeCompare(b.name);
+      }
+      return (sortBy === "rank_asc" ? rankA - rankB : rankB - rankA) || a.name.localeCompare(b.name);
+    }
     if (sortBy === "name_desc") return b.name.localeCompare(a.name);
     return a.name.localeCompare(b.name);
   });
