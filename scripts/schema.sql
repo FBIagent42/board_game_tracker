@@ -565,9 +565,75 @@ create index if not exists game_name_idx on public.game using gin (to_tsvector('
 create index if not exists game_mechanic_name_idx on public.game_mechanic(mechanic_name);
 create index if not exists game_subcategory_name_idx on public.game_subcategory(subcategory_name);
 create index if not exists game_theme_name_idx on public.game_theme(theme_name);
+drop function if exists public.random_catalog_game(text, text, text[], text[]);
+create or replace function public.random_catalog_game(
+  p_name_query text default null,
+  p_expansion_filter text default 'all',
+  p_categories text[] default '{}'::text[],
+  p_mechanics text[] default '{}'::text[],
+  p_player_count integer default null,
+  p_max_playtime integer default null,
+  p_excluded_game_ids bigint[] default '{}'::bigint[],
+  p_candidate_limit integer default 12
+)
+returns setof public.game
+language plpgsql
+volatile
+security invoker
+set search_path = pg_catalog, public
+as $$
+begin
+  if p_expansion_filter not in ('all', 'base', 'expansions') then
+    raise exception 'Choose a valid expansion filter.';
+  end if;
+  if p_player_count is not null and p_player_count not between 1 and 30 then
+    raise exception 'Choose a player count between 1 and 30.';
+  end if;
+  if p_max_playtime is not null and p_max_playtime not between 1 and 1440 then
+    raise exception 'Choose a play time between 1 and 1440 minutes.';
+  end if;
+  if p_candidate_limit not between 1 and 30 then
+    raise exception 'Candidate limit must be between 1 and 30.';
+  end if;
+
+  return query
+  select g.*
+  from public.game as g
+  where (nullif(btrim(p_name_query), '') is null or g.name ilike '%' || btrim(p_name_query) || '%')
+    and (p_expansion_filter = 'all'
+      or g.is_expansion is null
+      or (p_expansion_filter = 'base' and g.is_expansion is false)
+      or (p_expansion_filter = 'expansions' and g.is_expansion is true))
+    and (p_player_count is null
+      or ((g.min_players is null or g.min_players <= p_player_count)
+        and (g.max_players is null or g.max_players >= p_player_count)))
+    and (p_max_playtime is null
+      or coalesce(g.community_max_playtime, g.manufacturer_playtime, g.community_min_playtime) is null
+      or coalesce(g.community_max_playtime, g.manufacturer_playtime, g.community_min_playtime) <= p_max_playtime)
+    and (coalesce(cardinality(p_categories), 0) = 0
+      or exists (
+        select 1 from public.game_subcategory as category
+        where category.game_id = g.game_id and category.subcategory_name = any(p_categories)
+      )
+      or not exists (
+        select 1 from public.game_subcategory as known_category where known_category.game_id = g.game_id
+      ))
+    and (coalesce(cardinality(p_mechanics), 0) = 0
+      or exists (
+        select 1 from public.game_mechanic as mechanic
+        where mechanic.game_id = g.game_id and mechanic.mechanic_name = any(p_mechanics)
+      )
+      or not exists (
+        select 1 from public.game_mechanic as known_mechanic where known_mechanic.game_id = g.game_id
+      ))
+    and not (g.game_id = any(coalesce(p_excluded_game_ids, '{}'::bigint[])))
+  order by random()
+  limit p_candidate_limit;
+end;
+$$;
 grant select, insert, update, delete on all tables in schema public to service_role;
 grant usage on schema public to anon, authenticated;
-grant select on table public.game to anon;
+grant select on table public.game to anon, authenticated;
 revoke all on table public."user", public.user_collection from anon;
 alter table public.game enable row level security;
 alter table public."user" enable row level security;
@@ -581,6 +647,8 @@ alter table public.play_expansion enable row level security;
 alter table public.user_expansion_base_game enable row level security;
 drop policy if exists website_read_games on public.game;
 create policy website_read_games on public.game for select to anon using (true);
+drop policy if exists authenticated_read_games on public.game;
+create policy authenticated_read_games on public.game for select to authenticated using (true);
 drop policy if exists website_read_users on public."user";
 drop policy if exists website_read_collection on public.user_collection;
 drop policy if exists user_owns_player_rows on public.player;
@@ -629,6 +697,8 @@ revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, 
 grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
 revoke all on function public.set_expansion_base_game_link(bigint, bigint, boolean) from public, anon;
 grant execute on function public.set_expansion_base_game_link(bigint, bigint, boolean) to authenticated;
+revoke all on function public.random_catalog_game(text, text, text[], text[], integer, integer, bigint[], integer) from public, anon;
+grant execute on function public.random_catalog_game(text, text, text[], text[], integer, integer, bigint[], integer) to authenticated;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;

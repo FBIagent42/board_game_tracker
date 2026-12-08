@@ -489,11 +489,26 @@ async function importBggCollection() {
   }
 }
 
-function renderCollection() {
+function getFilteredCollectionGames() {
   const search = searchInput.value.trim().toLocaleLowerCase();
   const sortBy = sortSelect.value;
   const searched = games.filter((game) => game.name.toLocaleLowerCase().includes(search));
-  const expandedFiltered = filterGamesByExpansion(searched, collectionExpansionFilter.value);
+  let expandedFiltered = filterGamesByExpansion(searched, collectionExpansionFilter.value);
+  const playerValue = document.querySelector("#random-game-player-filter").value;
+  if (playerValue !== "") {
+    const playerCount = Number(playerValue);
+    expandedFiltered = expandedFiltered.filter((game) =>
+      (game.min_players === null || game.min_players === undefined || Number(game.min_players) <= playerCount)
+      && (game.max_players === null || game.max_players === undefined || Number(game.max_players) >= playerCount));
+  }
+  const timeValue = document.querySelector("#random-game-time-filter").value;
+  if (timeValue !== "") {
+    const maxPlaytime = Number(timeValue);
+    expandedFiltered = expandedFiltered.filter((game) => {
+      const playtime = Number(game.community_max_playtime || game.manufacturer_playtime || game.community_min_playtime);
+      return !Number.isFinite(playtime) || playtime <= 0 || playtime <= maxPlaytime;
+    });
+  }
   const filtered = filterGamesByFacets(expandedFiltered, "collection", collectionClassifications);
   filtered.sort((a, b) => {
     const facetScore = facetMatchScore(b, "collection", collectionClassifications)
@@ -506,7 +521,150 @@ function renderCollection() {
     if (sortBy === "name_desc") return b.name.localeCompare(a.name);
     return a.name.localeCompare(b.name);
   });
+  return filtered;
+}
 
+function randomGameMatchesFilters(game, classifications, filters) {
+  if (filters.expansion === "base" && game.is_expansion !== false) return false;
+  if (filters.expansion === "expansions" && game.is_expansion !== true) return false;
+  if (filters.playerCount !== null) {
+    if (game.min_players === null || game.min_players === undefined
+      || game.max_players === null || game.max_players === undefined
+      || Number(game.min_players) > filters.playerCount || Number(game.max_players) < filters.playerCount) return false;
+  }
+  if (filters.maxPlaytime !== null) {
+    const playtime = Number(game.community_max_playtime || game.manufacturer_playtime || game.community_min_playtime);
+    if (!Number.isFinite(playtime) || playtime <= 0 || playtime > filters.maxPlaytime) return false;
+  }
+  const labels = classifications || { categories: [], mechanics: [] };
+  if (filters.categories.length && !filters.categories.some((category) => labels.categories.includes(category))) return false;
+  if (filters.mechanics.length && !filters.mechanics.some((mechanic) => labels.mechanics.includes(mechanic))) return false;
+  return true;
+}
+
+async function fetchRandomCatalogGame() {
+  const button = document.querySelector("#random-collection-game");
+  const filters = {
+    query: searchInput.value.trim(),
+    expansion: collectionExpansionFilter.value,
+    categories: [...facetSelections.collection.categories],
+    mechanics: [...facetSelections.collection.mechanics],
+    playerCount: document.querySelector("#random-game-player-filter").value === ""
+      ? null
+      : Number(document.querySelector("#random-game-player-filter").value),
+    maxPlaytime: document.querySelector("#random-game-time-filter").value === ""
+      ? null
+      : Number(document.querySelector("#random-game-time-filter").value),
+  };
+  const requiredFields = [
+    "is_expansion", "image_url", "description", "year_published", "game_weight", "min_players", "max_players",
+    "manufacturer_playtime", "community_min_playtime", "community_max_playtime", "manufacturer_age_rec",
+  ];
+  const excludedGameIds = new Set();
+  const candidateLimit = 12;
+  const maxBatches = 6;
+  let anyEnrichmentFailure = false;
+  let enrichmentCount = 0;
+  button.disabled = true;
+  button.textContent = "Finding a game…";
+  showMessage(collectionMessage, "Finding and checking a random game from the full catalog…");
+  try {
+    for (let batchNumber = 0; batchNumber < maxBatches; batchNumber += 1) {
+      const { data, error } = await supabaseClient.rpc("random_catalog_game", {
+        p_name_query: filters.query || null,
+        p_expansion_filter: filters.expansion,
+        p_categories: filters.categories,
+        p_mechanics: filters.mechanics,
+        p_player_count: filters.playerCount,
+        p_max_playtime: filters.maxPlaytime,
+        p_excluded_game_ids: [...excludedGameIds],
+        p_candidate_limit: candidateLimit,
+      });
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : data ? [data] : [];
+      if (!rows.length) break;
+      for (const row of rows) excludedGameIds.add(Number(row.game_id));
+
+      let candidates = rows;
+      let classifications;
+      let batchEnrichmentWarning = "";
+      let batchEnrichmentFailed = false;
+      try {
+        const candidateIds = rows.map((row) => Number(row.game_id));
+        classifications = await loadGameClassifications(candidateIds);
+        const anyMissing = rows.some((game) => {
+          const labels = classifications.get(Number(game.game_id)) || { categories: [], mechanics: [] };
+          return requiredFields.some((field) => game[field] === null || game[field] === undefined || game[field] === "")
+            || !labels.categories.length || !labels.mechanics.length;
+        });
+        if (anyMissing) {
+          const response = await fetch(`${supabaseUrl}/functions/v1/bgg-enrich`, {
+            method: "POST",
+            headers: {
+              apikey: anonKey,
+              Authorization: `Bearer ${currentSession?.access_token || anonKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ game_ids: candidateIds }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || `BGG detail refresh failed (${response.status}).`);
+          enrichmentCount += Number(result.enriched) || 0;
+          const refreshedById = new Map((result.games || []).map((game) => [Number(game.game_id), game]));
+          candidates = rows.map((game) => ({ ...game, ...(refreshedById.get(Number(game.game_id)) || {}) }));
+          classifications = await loadGameClassifications(candidateIds);
+          const stillMissing = candidates.some((game) => {
+            const labels = classifications.get(Number(game.game_id)) || { categories: [], mechanics: [] };
+            return requiredFields.some((field) => game[field] === null || game[field] === undefined || game[field] === "")
+              || !labels.categories.length || !labels.mechanics.length;
+          });
+          if (stillMissing) {
+            batchEnrichmentWarning = "Some BGG attributes are still unavailable after refresh.";
+            anyEnrichmentFailure = true;
+          }
+        }
+      } catch (error) {
+        batchEnrichmentWarning = error.message || "BGG details could not be refreshed.";
+        batchEnrichmentFailed = true;
+        classifications ||= new Map(rows.map((game) => [Number(game.game_id), { categories: [], mechanics: [] }]));
+      }
+      anyEnrichmentFailure ||= batchEnrichmentFailed;
+
+      const matched = candidates.find((game) => randomGameMatchesFilters(
+        game,
+        classifications.get(Number(game.game_id)),
+        filters,
+      ));
+      if (matched) {
+        const gameId = Number(matched.game_id);
+        const ownedGame = games.find((game) => Number(game.id) === gameId);
+        const game = { ...matched, id: gameId, plays: ownedGame?.plays || 0 };
+        collectionClassifications.set(gameId, classifications.get(gameId) || { categories: [], mechanics: [] });
+        showMessage(collectionMessage, batchEnrichmentWarning
+          ? `Random pick: ${game.name}. ${batchEnrichmentWarning}`
+          : enrichmentCount
+            ? `Random pick: ${game.name}. BGG data was refreshed for games considered during this search.`
+            : `Random pick from the full catalog: ${game.name}.`, Boolean(batchEnrichmentWarning));
+        showGameDetails(game);
+        return;
+      }
+      showMessage(collectionMessage, `No confirmed match yet; checking another random group (${excludedGameIds.size} checked)…`);
+    }
+
+    showMessage(collectionMessage, anyEnrichmentFailure
+      ? `Could not confirm a game matching your filters because some BGG attributes could not be refreshed. Try again or broaden your filters.`
+      : `No game matched all active filters after checking ${excludedGameIds.size} candidates. Try broader filters.`,
+    anyEnrichmentFailure);
+  } catch (error) {
+    showMessage(collectionMessage, error.message || "Could not pick a random game from the catalog.", true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<span aria-hidden="true">🎲</span> Random game';
+  }
+}
+
+function renderCollection() {
+  const filtered = getFilteredCollectionGames();
   document.querySelector("#welcome-user").textContent = `Signed in as ${currentUser.username}`;
   const bggConnected = Boolean(currentUser.bgg_username);
   bggConnectionStatus.textContent = bggConnected ? `BGG: ${currentUser.bgg_username}` : "BGG not connected";
@@ -587,7 +745,8 @@ function renderBaseGameExpansionControls(game) {
   const search = document.querySelector("#base-game-expansion-search");
   const status = document.querySelector("#base-game-expansions-status");
 
-  controls.hidden = game.is_expansion !== false;
+  const gameIsOwned = games.some((item) => Number(item.id) === Number(game.id));
+  controls.hidden = game.is_expansion !== false || !gameIsOwned;
   controls.dataset.baseGameId = String(game.id);
   picker.hidden = true;
   search.value = "";
@@ -661,7 +820,8 @@ function showGameDetails(game) {
   document.querySelector("#game-detail-title").textContent = game.name;
   const recordPlayButton = document.querySelector("#record-game-play");
   recordPlayButton.dataset.gameId = String(game.id);
-  recordPlayButton.hidden = game.is_expansion !== false;
+  const gameIsOwned = games.some((item) => Number(item.id) === Number(game.id));
+  recordPlayButton.hidden = game.is_expansion !== false || !gameIsOwned;
   document.querySelector("#game-detail-year").textContent = game.year_published ? `Released ${game.year_published}` : "Release year not listed";
   document.querySelector("#game-detail-type").textContent = game.is_expansion === true
     ? "Expansion"
@@ -896,6 +1056,9 @@ catalogInput.addEventListener("input", () => {
 searchInput.addEventListener("input", renderCollection);
 sortSelect.addEventListener("change", renderCollection);
 collectionExpansionFilter.addEventListener("change", renderCollection);
+document.querySelector("#random-game-player-filter").addEventListener("change", renderCollection);
+document.querySelector("#random-game-time-filter").addEventListener("change", renderCollection);
+document.querySelector("#random-collection-game").addEventListener("click", fetchRandomCatalogGame);
 catalogExpansionFilter.addEventListener("change", () => {
   clearTimeout(searchTimer);
   searchCatalog(catalogInput.value);

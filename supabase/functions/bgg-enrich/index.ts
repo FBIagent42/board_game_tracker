@@ -32,6 +32,7 @@ const FIELDS = [
 ];
 
 const COMPLETENESS_FIELDS = [
+  "is_expansion",
   "image_url",
   "description",
   "year_published",
