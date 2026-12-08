@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f3ef" />
+    <meta name="description" content="Explore your personal board game play statistics." />
+    <title>Stats - Game Shelf</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="site-nav.js" defer></script>
+    <script src="stats.js?v=20261207-stats-page" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-brand-group">
+        <button id="site-menu-toggle" class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-sidebar" aria-label="Open navigation menu">
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <a class="brand" href="collection.html" aria-label="Game Shelf collection"><span class="brand-mark" aria-hidden="true">GS</span><span>Game Shelf</span></a>
+      </div>
+      <nav class="site-nav" aria-label="Main navigation"></nav>
+      <span class="header-note">Your games, game nights, and scores</span>
+      <button id="stats-sign-out" class="button-secondary header-sign-out" type="button">Sign out</button>
+    </header>
+
+    <button id="site-sidebar-backdrop" class="site-sidebar-backdrop" type="button" aria-label="Close navigation menu" hidden></button>
+    <aside id="site-sidebar" class="site-sidebar" aria-label="Site navigation" hidden>
+      <div class="site-sidebar-heading">
+        <div><p class="eyebrow">Game Shelf</p><h2>Statistics</h2></div>
+        <button id="site-menu-close" class="sidebar-close" type="button" aria-label="Close navigation menu">&times;</button>
+      </div>
+      <nav class="site-sidebar-nav plays-sidebar-nav" aria-label="Site pages"></nav>
+    </aside>
+
+    <main class="plays-page stats-page">
+      <section aria-labelledby="stats-title">
+        <div class="plays-heading">
+          <p class="eyebrow">Your game history</p>
+          <h1 id="stats-title">Stats</h1>
+          <p id="stats-welcome" class="intro">Your personal play, player, and game statistics.</p>
+        </div>
+
+        <div id="stats-loading" class="plays-empty" role="status"><p>Loading your statistics...</p></div>
+        <div id="stats-error" class="plays-error" role="alert" hidden></div>
+
+        <div id="stats-content" hidden>
+          <section id="stats-overview" aria-labelledby="stats-overview-heading">
+            <h2 id="stats-overview-heading" class="stats-section-title">Overall</h2>
+            <div id="stats-overview-cards" class="stats-overview-grid"></div>
+          </section>
+
+          <section id="stats-players" class="stats-section" aria-labelledby="stats-players-heading">
+            <div class="stats-section-heading">
+              <div>
+                <h2 id="stats-players-heading">Player stats</h2>
+                <p class="intro">Wins and score averages use completed plays. Score totals use each game's own scorecard, so different games may not be directly comparable.</p>
+              </div>
+            </div>
+            <p id="stats-players-empty" class="stats-empty" hidden>No player data yet. Record a play to start building player stats.</p>
+            <div class="stats-table-wrap">
+              <table class="stats-table">
+                <thead>
+                  <tr><th scope="col">Player</th><th scope="col">Plays</th><th scope="col">Wins</th><th scope="col">Win rate</th><th scope="col">Average score</th><th scope="col">Best score</th></tr>
+                </thead>
+                <tbody id="stats-player-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="stats-detail-grid">
+            <section class="stats-panel" aria-labelledby="stats-games-heading">
+              <h2 id="stats-games-heading">Most played games</h2>
+              <p class="intro">Ranked by completed plays.</p>
+              <ol id="stats-game-rows" class="stats-ranked-list"></ol>
+              <p id="stats-games-empty" class="stats-empty" hidden>No completed plays yet.</p>
+            </section>
+
+            <section class="stats-panel" aria-labelledby="stats-weekdays-heading">
+              <h2 id="stats-weekdays-heading">Days of the week</h2>
+              <p class="intro">Completed plays by the day they were recorded.</p>
+              <ul id="stats-weekday-rows" class="stats-bars"></ul>
+            </section>
+
+            <section class="stats-panel" aria-labelledby="stats-months-heading">
+              <h2 id="stats-months-heading">Recent activity</h2>
+              <p class="intro">Completed plays over the last six months.</p>
+              <ul id="stats-month-rows" class="stats-bars"></ul>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer><span>Game Shelf</span><span>Game reference data: <a href="https://boardgamegeek.com/" target="_blank" rel="noreferrer">BoardGameGeek</a></span></footer>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  </body>
+</html>
