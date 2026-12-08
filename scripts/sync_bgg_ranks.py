@@ -85,11 +85,26 @@ def login_to_bgg(session: requests.Session, username: str, password: str) -> Non
     response = session.post(
         BGG_LOGIN_URL,
         json={"credentials": {"username": username, "password": password}},
-        headers={"Accept": "application/json", "User-Agent": "GameShelfRankSync/1.0"},
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Origin": "https://boardgamegeek.com",
+            "Referer": "https://boardgamegeek.com/login",
+            "User-Agent": "GameShelfRankSync/1.0",
+        },
         timeout=45,
     )
     if not 200 <= response.status_code < 300:
-        raise RuntimeError(f"BGG login failed with HTTP {response.status_code}. Check BGG_USERNAME and BGG_PASSWORD.")
+        if response.status_code == 403:
+            raise RuntimeError(
+                "BGG denied the automated login request (HTTP 403). This may be an anti-abuse block on the runner, "
+                "not an incorrect password. Confirm the BGG secrets, then try again."
+            )
+        if response.status_code in (400, 401):
+            raise RuntimeError(
+                f"BGG login rejected the credentials (HTTP {response.status_code}). Check BGG_USERNAME and BGG_PASSWORD."
+            )
+        raise RuntimeError(f"BGG login failed with HTTP {response.status_code}.")
 
 
 def download_csv(session: requests.Session, dump_url: str) -> tuple[str, bytes]:
