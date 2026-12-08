@@ -20,5 +20,6 @@
 | 12/07/2026 | Added Stats page and expansion checker  | 1.5   |
 | 12/08/2026 | Updated expansion linker, added expansions to plays, updated stat, added random wheel  | 3.0   |
 | 12/08/2026 | Updated random wheel and added random game selector  | 1.5   |
-| **Total** |                           | **[27](#SUM(C1:C20))** |
+| 12/08/2026 | Added BGG rank to info and filters | 1.5   |
+| **Total** |                           | **[28.5](#SUM(C1:C21))** |
 
