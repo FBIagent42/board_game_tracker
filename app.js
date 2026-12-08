@@ -406,9 +406,9 @@ function renderCatalogResults(results) {
   }).join("");
 }
 
-async function addGameToCollection(gameId, button) {
+async function addGameToCollection(gameId, button, statusElement = catalogStatus) {
   if (!currentSession || !currentUser) {
-    showMessage(catalogStatus, "Sign in to add games to your collection.", true);
+    showMessage(statusElement, "Sign in to add games to your collection.", true);
     return;
   }
   button.disabled = true;
@@ -420,11 +420,15 @@ async function addGameToCollection(gameId, button) {
     if (error) throw error;
     await Promise.all([loadCollection(), loadFacetOptions()]);
     button.textContent = "In your collection";
-    showMessage(catalogStatus, "Game added to your collection.");
+    document.querySelectorAll(`[data-add-game="${Number(gameId)}"]`).forEach((catalogButton) => {
+      catalogButton.disabled = true;
+      catalogButton.textContent = "In your collection";
+    });
+    showMessage(statusElement, "Game added to your collection.");
   } catch (error) {
     button.disabled = false;
     button.textContent = "Add to collection";
-    showMessage(catalogStatus, error.message || "Could not add this game.", true);
+    showMessage(statusElement, error.message || "Could not add this game.", true);
   }
 }
 
@@ -812,6 +816,12 @@ function showGameDetails(game) {
   recordPlayButton.dataset.gameId = String(game.id);
   const gameIsOwned = games.some((item) => Number(item.id) === Number(game.id));
   recordPlayButton.hidden = game.is_expansion !== false || !gameIsOwned;
+  const addToCollectionButton = document.querySelector("#game-detail-add-to-collection");
+  addToCollectionButton.dataset.gameId = String(game.id);
+  addToCollectionButton.hidden = gameIsOwned;
+  addToCollectionButton.disabled = false;
+  addToCollectionButton.textContent = "Add to collection";
+  showMessage(document.querySelector("#game-detail-collection-message"), "");
   document.querySelector("#game-detail-year").textContent = game.year_published ? `Released ${game.year_published}` : "Release year not listed";
   document.querySelector("#game-detail-type").textContent = game.is_expansion === true
     ? "Expansion"
@@ -881,6 +891,14 @@ grid.addEventListener("keydown", (event) => {
   showGameDetails(games.find((game) => Number(game.id) === Number(card.dataset.gameId)));
 });
 document.querySelector("#close-game-details").addEventListener("click", () => gameDetailDialog.close());
+document.querySelector("#game-detail-add-to-collection").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  void addGameToCollection(
+    button.dataset.gameId,
+    button,
+    document.querySelector("#game-detail-collection-message"),
+  );
+});
 document.querySelector("#add-expansion-to-base-game").addEventListener("click", () => {
   const picker = document.querySelector("#base-game-expansion-picker");
   picker.hidden = !picker.hidden;

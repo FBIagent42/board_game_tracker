@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f4f3ef" />
     <meta name="description" content="Browse your board game collection." />
     <title>Collection - Game Shelf</title>
-    <link rel="stylesheet" href="styles.css?v=20261208-random-picker-tab" />
+    <link rel="stylesheet" href="styles.css?v=20261208-random-pick-add-collection" />
     <script src="site-nav.js" defer></script>
-    <script src="app.js?v=20261208-player-count-mode" defer></script>
+    <script src="app.js?v=20261208-random-pick-add-collection" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -196,6 +196,8 @@
             <p id="base-game-expansion-message" class="message error" role="alert" hidden></p>
           </section>
           <a id="game-detail-bgg" href="#" target="_blank" rel="noreferrer">View on BoardGameGeek</a>
+          <button id="game-detail-add-to-collection" class="button-primary game-detail-add-button" type="button">Add to collection</button>
+          <p id="game-detail-collection-message" class="message" role="status" hidden></p>
           <button id="record-game-play" class="button-primary game-detail-play-button" type="button">Record a play <span aria-hidden="true">→</span></button>
         </div>
       </div>

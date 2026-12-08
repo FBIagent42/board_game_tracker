@@ -159,6 +159,7 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .game-detail-title-block h2 { margin: 0 0 8px; font: 700 clamp(25px, 4vw, 36px)/1.15 'Playfair Display', Georgia, serif; }
 .game-detail-type { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
 .game-detail-title-block a { color: var(--green); font-size: 12px; font-weight: 700; }
+.game-detail-add-button { width: max-content; margin-top: 12px; }
 .game-detail-play-button { margin-top: 15px; }
 .expansion-base-game-panel { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #f7f8f4; }
 .expansion-base-game-status { margin: 0 0 9px; color: var(--muted); font-size: 11px; line-height: 1.45; }
