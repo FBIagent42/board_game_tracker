@@ -18,8 +18,6 @@ let editingPlayId = null;
 let editingPlayedAt = null;
 let gameSearchRequest = 0;
 let playGameSearchCache = [];
-let expansionSearchTimer;
-let expansionSearchCache = [];
 let collectionGameIds = new Set();
 let collectionGameOptions = [];
 let baseCollectionGameOptions = [];
@@ -459,83 +457,30 @@ function renderPlayGameResults(results) {
   container.hidden = results.length === 0;
 }
 
-function renderSelectedExpansions() {
-  const container = document.querySelector("#play-selected-expansions");
-  container.replaceChildren();
-  for (const expansion of selectedExpansions) {
-    const chip = node("span", "play-expansion-chip");
-    chip.append(node("span", "", expansion.name));
-    const remove = node("button", "play-expansion-remove", "Remove");
-    remove.type = "button";
-    remove.dataset.removePlayExpansion = expansion.game_id;
-    remove.setAttribute("aria-label", `Remove ${expansion.name}`);
-    chip.append(remove);
-    container.append(chip);
-  }
-}
-
-function renderPlayExpansionResults(results) {
-  const container = document.querySelector("#play-expansion-results");
-  container.replaceChildren();
-  const selectedIds = new Set(selectedExpansions.map((item) => Number(item.game_id)));
-  for (const game of results) {
-    if (selectedIds.has(Number(game.game_id))) continue;
-    const button = node("button", "play-game-result");
-    button.type = "button";
-    button.dataset.selectPlayExpansion = game.game_id;
-    button.setAttribute("role", "option");
-    button.append(node("span", "", game.name), node("span", "play-game-year", game.year_published || "Year unknown"));
-    container.append(button);
-  }
-  container.hidden = !container.childElementCount;
-}
-
 function renderPlayExpansionPicker() {
   const picker = document.querySelector("#play-expansion-picker");
-  const search = document.querySelector("#play-expansion-search");
-  clearTimeout(expansionSearchTimer);
-  search.value = "";
-  expansionSearchCache = [];
-  renderPlayExpansionResults([]);
-  picker.hidden = !selectedGame;
+  const options = document.querySelector("#play-expansion-options");
+  options.replaceChildren();
   const linkedExpansions = selectedGame
     ? expansionCollectionOptions.filter((game) => expansionBaseGameIdsByExpansionId.get(Number(game.game_id))?.has(Number(selectedGame.game_id)))
     : [];
-  const emptyMessage = document.querySelector("#play-expansion-collection-empty");
-  search.disabled = linkedExpansions.length === 0;
-  emptyMessage.textContent = expansionCollectionOptions.length
-    ? `No expansions in your collection are linked to ${selectedGame?.name || "this game"}. Add expansions from this game's collection details.`
-    : "No expansions in your collection yet.";
-  emptyMessage.hidden = !selectedGame || linkedExpansions.length > 0;
+  picker.hidden = !selectedGame || linkedExpansions.length === 0;
   if (!selectedGame) {
-    document.querySelector("#play-selected-expansions").replaceChildren();
-  }
-  renderSelectedExpansions();
-}
-
-function searchExpansions(query) {
-  const normalized = query.trim();
-  const container = document.querySelector("#play-expansion-results");
-  if (!selectedGame) {
-    expansionSearchCache = [];
-    renderPlayExpansionResults([]);
+    selectedExpansions = [];
     return;
   }
-  if (normalized.length < 2) {
-    expansionSearchCache = [];
-    container.replaceChildren(node("p", "play-selection-summary", "Type at least 2 characters to search."));
-    container.hidden = false;
-    return;
-  }
-  const linkedExpansions = expansionCollectionOptions.filter((game) =>
-    expansionBaseGameIdsByExpansionId.get(Number(game.game_id))?.has(Number(selectedGame.game_id)));
-  expansionSearchCache = linkedExpansions
-    .filter((game) => game.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()))
-    .slice(0, 20);
-  renderPlayExpansionResults(expansionSearchCache);
-  if (!expansionSearchCache.length) {
-    container.hidden = false;
-    container.append(node("p", "play-selection-summary", "No matching expansions in your collection."));
+  const selectedIds = new Set(selectedExpansions.map((item) => Number(item.game_id)));
+  for (const game of linkedExpansions) {
+    const label = node("label", "play-expansion-option");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = String(game.game_id);
+    checkbox.checked = selectedIds.has(Number(game.game_id));
+    checkbox.setAttribute("aria-label", `Add ${game.name}`);
+    const text = node("span", "play-expansion-option-name", game.name);
+    const year = node("span", "play-game-year", game.year_published || "Year unknown");
+    label.append(checkbox, text, year);
+    options.append(label);
   }
 }
 
@@ -760,7 +705,6 @@ function closePlayEditor() {
   }
   pendingPlayers = [];
   selectedExpansions = [];
-  renderSelectedExpansions();
   editingPlayId = null;
   editingPlayedAt = null;
   scoreValues = {};
@@ -1241,29 +1185,18 @@ document.querySelector("#play-game-results").addEventListener("click", (event) =
   const game = playGameSearchCache.find((item) => Number(item.game_id) === Number(button.dataset.selectPlayGame));
   if (game) choosePlayGame(game);
 });
-document.querySelector("#play-expansion-search").addEventListener("input", (event) => {
-  clearTimeout(expansionSearchTimer);
-  const query = event.currentTarget.value;
-  expansionSearchTimer = setTimeout(() => void searchExpansions(query), 250);
-});
-document.querySelector("#play-expansion-results").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-select-play-expansion]");
-  if (!button) return;
-  const expansion = expansionSearchCache.find((item) => Number(item.game_id) === Number(button.dataset.selectPlayExpansion));
-  if (!expansion || selectedExpansions.some((item) => Number(item.game_id) === Number(expansion.game_id))) return;
-  clearTimeout(expansionSearchTimer);
-  selectedExpansions.push(expansion);
+document.querySelector("#play-expansion-options").addEventListener("change", (event) => {
+  const checkbox = event.target.closest('input[type="checkbox"]');
+  if (!checkbox) return;
+  const gameId = Number(checkbox.value);
+  const expansion = expansionCollectionOptions.find((item) => Number(item.game_id) === gameId);
+  if (!expansion) return;
+  if (checkbox.checked) {
+    if (!selectedExpansions.some((item) => Number(item.game_id) === gameId)) selectedExpansions.push(expansion);
+  } else {
+    selectedExpansions = selectedExpansions.filter((item) => Number(item.game_id) !== gameId);
+  }
   selectedExpansions.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  document.querySelector("#play-expansion-search").value = "";
-  expansionSearchCache = [];
-  renderSelectedExpansions();
-  renderPlayExpansionResults([]);
-});
-document.querySelector("#play-selected-expansions").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-remove-play-expansion]");
-  if (!button) return;
-  selectedExpansions = selectedExpansions.filter((item) => Number(item.game_id) !== Number(button.dataset.removePlayExpansion));
-  renderSelectedExpansions();
 });
 document.querySelector("#play-player-options").addEventListener("change", (event) => {
   const checkbox = event.target.closest('input[name="play-player"]');
