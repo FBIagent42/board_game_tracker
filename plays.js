@@ -24,6 +24,7 @@ let collectionGameIds = new Set();
 let collectionGameOptions = [];
 let baseCollectionGameOptions = [];
 let expansionCollectionOptions = [];
+let expansionBaseGameById = new Map();
 let selectedGameDefaultTemplateId = null;
 let selectedGameDefaultGame = null;
 let pendingPlayers = [];
@@ -497,8 +498,15 @@ function renderPlayExpansionPicker() {
   expansionSearchCache = [];
   renderPlayExpansionResults([]);
   picker.hidden = !selectedGame;
-  search.disabled = expansionCollectionOptions.length === 0;
-  document.querySelector("#play-expansion-collection-empty").hidden = expansionCollectionOptions.length > 0;
+  const linkedExpansions = selectedGame
+    ? expansionCollectionOptions.filter((game) => Number(expansionBaseGameById.get(Number(game.game_id))) === Number(selectedGame.game_id))
+    : [];
+  const emptyMessage = document.querySelector("#play-expansion-collection-empty");
+  search.disabled = linkedExpansions.length === 0;
+  emptyMessage.textContent = expansionCollectionOptions.length
+    ? `No expansions in your collection are linked to ${selectedGame?.name || "this game"}. Set a base game from an expansion's collection details.`
+    : "No expansions in your collection yet.";
+  emptyMessage.hidden = !selectedGame || linkedExpansions.length > 0;
   if (!selectedGame) {
     document.querySelector("#play-selected-expansions").replaceChildren();
   }
@@ -519,7 +527,9 @@ function searchExpansions(query) {
     container.hidden = false;
     return;
   }
-  expansionSearchCache = expansionCollectionOptions
+  const linkedExpansions = expansionCollectionOptions.filter((game) =>
+    Number(expansionBaseGameById.get(Number(game.game_id))) === Number(selectedGame.game_id));
+  expansionSearchCache = linkedExpansions
     .filter((game) => game.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()))
     .slice(0, 20);
   renderPlayExpansionResults(expansionSearchCache);
@@ -860,7 +870,7 @@ async function loadPageData() {
     : Number(profileResponse.data.default_scorecard_id);
   document.querySelector("#plays-welcome").textContent = `Your play history, players, and scorecards, ${profileResponse.data.username}.`;
 
-  const [plays, players, scorecards, results, collectionGames, playExpansions] = await Promise.all([
+  const [plays, players, scorecards, results, collectionGames, playExpansions, expansionBaseGameLinks] = await Promise.all([
     checked(supabaseClient.from("play").select("play_id, game_id, scorecard_id, played_at").eq("user_id", userId).order("played_at", { ascending: false })),
     checked(supabaseClient.from("player").select("player_id, name").eq("user_id", userId).order("name", { ascending: true })),
     checked(supabaseClient.from("scorecard").select("scorecard_id, scorecard, created_at").eq("user_id", userId).order("created_at", { ascending: false })),
@@ -871,6 +881,7 @@ async function loadPageData() {
       .eq("own", true)
       .order("game_id", { ascending: true })),
     checked(supabaseClient.from("play_expansion").select("play_id, expansion_game_id").eq("user_id", userId)),
+    checked(supabaseClient.from("user_expansion_base_game").select("expansion_game_id, base_game_id").eq("user_id", userId)),
   ]);
 
   collectionGameOptions = collectionGames
@@ -879,6 +890,7 @@ async function loadPageData() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   baseCollectionGameOptions = collectionGameOptions.filter((game) => game.is_expansion === false);
   expansionCollectionOptions = collectionGameOptions.filter((game) => game.is_expansion === true);
+  expansionBaseGameById = new Map(expansionBaseGameLinks.map((link) => [Number(link.expansion_game_id), Number(link.base_game_id)]));
   collectionGameIds = new Set(baseCollectionGameOptions.map((game) => Number(game.game_id)));
 
   const gameDefaults = await checked(supabaseClient.from("user_game_scorecard_default")
