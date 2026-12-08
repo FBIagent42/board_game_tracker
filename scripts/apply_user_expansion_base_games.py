@@ -1,4 +1,4 @@
-"""Apply the per-user expansion-to-base-game relationship migration."""
+"""Apply the many-to-many per-user expansion/base-game migration."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-MIGRATION = ROOT / "supabase" / "migrations" / "20261208000300_user_expansion_base_games.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261208000400_many_to_many_expansion_links.sql"
 
 
 def main() -> None:
@@ -42,7 +42,7 @@ def main() -> None:
         detail = error.read().decode("utf-8", errors="replace")[:2000]
         raise RuntimeError(f"Supabase expansion-to-base migration failed (HTTP {error.code}): {detail}") from error
 
-    print("Applied the expansion-to-base game migration.")
+    print("Applied the many-to-many expansion-to-base game migration.")
 
 
 if __name__ == "__main__":

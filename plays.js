@@ -24,7 +24,7 @@ let collectionGameIds = new Set();
 let collectionGameOptions = [];
 let baseCollectionGameOptions = [];
 let expansionCollectionOptions = [];
-let expansionBaseGameById = new Map();
+let expansionBaseGameIdsByExpansionId = new Map();
 let selectedGameDefaultTemplateId = null;
 let selectedGameDefaultGame = null;
 let pendingPlayers = [];
@@ -499,12 +499,12 @@ function renderPlayExpansionPicker() {
   renderPlayExpansionResults([]);
   picker.hidden = !selectedGame;
   const linkedExpansions = selectedGame
-    ? expansionCollectionOptions.filter((game) => Number(expansionBaseGameById.get(Number(game.game_id))) === Number(selectedGame.game_id))
+    ? expansionCollectionOptions.filter((game) => expansionBaseGameIdsByExpansionId.get(Number(game.game_id))?.has(Number(selectedGame.game_id)))
     : [];
   const emptyMessage = document.querySelector("#play-expansion-collection-empty");
   search.disabled = linkedExpansions.length === 0;
   emptyMessage.textContent = expansionCollectionOptions.length
-    ? `No expansions in your collection are linked to ${selectedGame?.name || "this game"}. Set a base game from an expansion's collection details.`
+    ? `No expansions in your collection are linked to ${selectedGame?.name || "this game"}. Add expansions from this game's collection details.`
     : "No expansions in your collection yet.";
   emptyMessage.hidden = !selectedGame || linkedExpansions.length > 0;
   if (!selectedGame) {
@@ -528,7 +528,7 @@ function searchExpansions(query) {
     return;
   }
   const linkedExpansions = expansionCollectionOptions.filter((game) =>
-    Number(expansionBaseGameById.get(Number(game.game_id))) === Number(selectedGame.game_id));
+    expansionBaseGameIdsByExpansionId.get(Number(game.game_id))?.has(Number(selectedGame.game_id)));
   expansionSearchCache = linkedExpansions
     .filter((game) => game.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()))
     .slice(0, 20);
@@ -890,7 +890,13 @@ async function loadPageData() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   baseCollectionGameOptions = collectionGameOptions.filter((game) => game.is_expansion === false);
   expansionCollectionOptions = collectionGameOptions.filter((game) => game.is_expansion === true);
-  expansionBaseGameById = new Map(expansionBaseGameLinks.map((link) => [Number(link.expansion_game_id), Number(link.base_game_id)]));
+  expansionBaseGameIdsByExpansionId = new Map();
+  for (const link of expansionBaseGameLinks) {
+    const expansionId = Number(link.expansion_game_id);
+    const baseGameIds = expansionBaseGameIdsByExpansionId.get(expansionId) || new Set();
+    baseGameIds.add(Number(link.base_game_id));
+    expansionBaseGameIdsByExpansionId.set(expansionId, baseGameIds);
+  }
   collectionGameIds = new Set(baseCollectionGameOptions.map((game) => Number(game.game_id)));
 
   const gameDefaults = await checked(supabaseClient.from("user_game_scorecard_default")

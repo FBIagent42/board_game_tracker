@@ -164,6 +164,8 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .expansion-base-game-result:last-child { border-bottom: 0; }
 .expansion-base-game-result:hover { background: #f3f5f1; }
 .expansion-base-game-panel .message { margin: 9px 0 0; font-size: 11px; }
+  .base-game-expansion-list { display: grid; gap: 7px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .base-game-expansion-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .game-detail-description { margin: 24px 0; color: #505952; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
 .game-detail-stats { display: grid; grid-template-columns: minmax(130px, .7fr) 1.3fr; gap: 0; margin: 0; border-top: 1px solid var(--line); }
 .game-detail-stats dt, .game-detail-stats dd { margin: 0; padding: 11px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }

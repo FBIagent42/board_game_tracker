@@ -159,7 +159,7 @@ create table if not exists public.user_expansion_base_game (
   user_id bigint not null references public."user"(user_id) on delete cascade,
   expansion_game_id bigint not null,
   base_game_id bigint not null,
-  primary key (user_id, expansion_game_id),
+  primary key (user_id, expansion_game_id, base_game_id),
   check (expansion_game_id <> base_game_id),
   foreign key (user_id, expansion_game_id)
     references public.user_collection(user_id, game_id) on delete cascade,
@@ -506,9 +506,10 @@ begin
   return v_saved_play_id;
 end;
 $$;
-create or replace function public.set_expansion_base_game(
+create or replace function public.set_expansion_base_game_link(
   p_expansion_game_id bigint,
-  p_base_game_id bigint
+  p_base_game_id bigint,
+  p_linked boolean
 )
 returns void
 language plpgsql
@@ -533,10 +534,14 @@ begin
   ) then
     raise exception 'The expansion must be in your collection.';
   end if;
-  if p_base_game_id is null then
+  if p_linked is not true then
     delete from public.user_expansion_base_game
-    where user_id = v_user_id and expansion_game_id = p_expansion_game_id;
+    where user_id = v_user_id and expansion_game_id = p_expansion_game_id
+      and base_game_id = p_base_game_id;
     return;
+  end if;
+  if p_base_game_id is null then
+    raise exception 'Choose a base game.';
   end if;
   if not exists (
     select 1 from public.game
@@ -553,8 +558,7 @@ begin
 
   insert into public.user_expansion_base_game(user_id, expansion_game_id, base_game_id)
   values (v_user_id, p_expansion_game_id, p_base_game_id)
-  on conflict (user_id, expansion_game_id) do update
-    set base_game_id = excluded.base_game_id;
+  on conflict (user_id, expansion_game_id, base_game_id) do nothing;
 end;
 $$;
 create index if not exists game_name_idx on public.game using gin (to_tsvector('simple', name));
@@ -623,8 +627,8 @@ grant update (default_scorecard_id) on public."user" to authenticated;
 revoke all on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) from public, anon, authenticated;
 revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) from public, anon;
 grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
-revoke all on function public.set_expansion_base_game(bigint, bigint) from public, anon;
-grant execute on function public.set_expansion_base_game(bigint, bigint) to authenticated;
+revoke all on function public.set_expansion_base_game_link(bigint, bigint, boolean) from public, anon;
+grant execute on function public.set_expansion_base_game_link(bigint, bigint, boolean) to authenticated;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;

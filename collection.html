@@ -8,7 +8,7 @@
     <title>Collection - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="app.js?v=20261208-expansion-base-links" defer></script>
+    <script src="app.js?v=20261208-expansions-from-base" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -149,19 +149,18 @@
           <p id="game-detail-year" class="game-year"></p>
           <h2 id="game-detail-title"></h2>
           <p id="game-detail-type" class="game-detail-type"></p>
-          <section id="expansion-base-game-controls" class="expansion-base-game-panel" hidden>
-            <p id="expansion-base-game-status" class="expansion-base-game-status"></p>
+          <section id="base-game-expansion-controls" class="expansion-base-game-panel" hidden>
+            <div id="base-game-expansions-status" class="expansion-base-game-status"></div>
             <div class="expansion-base-game-actions">
-              <button id="set-expansion-base-game" class="button-secondary" type="button">Set base game</button>
-              <button id="clear-expansion-base-game" class="button-secondary" type="button" hidden>Clear link</button>
+              <button id="add-expansion-to-base-game" class="button-secondary" type="button">Add expansion</button>
             </div>
-            <div id="expansion-base-game-picker" class="expansion-base-game-picker" hidden>
-              <label class="play-field-label" for="expansion-base-game-search">Choose a base game in your collection</label>
-              <input id="expansion-base-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Search base games" />
-              <div id="expansion-base-game-results" class="expansion-base-game-results" role="listbox" aria-label="Base games in your collection"></div>
-              <button id="cancel-expansion-base-game" class="button-secondary" type="button">Cancel</button>
+            <div id="base-game-expansion-picker" class="expansion-base-game-picker" hidden>
+              <label class="play-field-label" for="base-game-expansion-search">Choose an expansion from your collection</label>
+              <input id="base-game-expansion-search" class="play-text-input" type="search" autocomplete="off" placeholder="Search your expansions" />
+              <div id="base-game-expansion-results" class="expansion-base-game-results" role="listbox" aria-label="Expansions in your collection"></div>
+              <button id="cancel-base-game-expansion-picker" class="button-secondary" type="button">Done</button>
             </div>
-            <p id="expansion-base-game-message" class="message error" role="alert" hidden></p>
+            <p id="base-game-expansion-message" class="message error" role="alert" hidden></p>
           </section>
           <a id="game-detail-bgg" href="#" target="_blank" rel="noreferrer">View on BoardGameGeek</a>
           <button id="record-game-play" class="button-primary game-detail-play-button" type="button">Record a play <span aria-hidden="true">→</span></button>
