@@ -172,11 +172,7 @@ function renderGameStats(plays, bggPlaysByGameId, gamesById) {
     row.append(
       node("span", "stats-ranked-position", index + 1),
       node("span", "stats-ranked-name", game.name),
-      node(
-        "span",
-        "stats-ranked-count",
-        `${game.plays} ${game.plays === 1 ? "play" : "plays"} (${game.importedPlays} BGG + ${game.recordedPlays} recorded)`,
-      ),
+      node("span", "stats-ranked-count", `${game.plays} ${game.plays === 1 ? "play" : "plays"}`),
     );
     list.append(row);
   }
@@ -253,12 +249,10 @@ function renderStats({ plays, players, resultsByPlayId, scorecardsById, gamesByI
       (resultsByPlayId.get(Number(play.play_id)) || []).some((result) => Number(result.player_id) === Number(player.player_id))));
   const overview = document.querySelector("#stats-overview-cards");
   overview.replaceChildren(
-    metricCard("Plays logged", scopedPlays.length, "All saved plays"),
-    metricCard("BGG imported plays", importedPlayCount, "Play counts from your BGG collection"),
-    metricCard("All-time plays", scopedPlays.length + importedPlayCount, "BGG counts plus saved plays"),
+    metricCard("Plays", scopedPlays.length + importedPlayCount, "Total play count for this selection"),
     metricCard("Completed plays", completedPlays.length, "Used for averages and rankings"),
     metricCard("In progress", inProgressPlays, "Saved plays with scores to finish"),
-    metricCard("Games with plays", activeGameIds.size, "Games with imported or saved plays"),
+    metricCard("Games with plays", activeGameIds.size, "Different games with a play count"),
     metricCard("Average players", numberText(average(playerCounts)), "Players per completed play"),
     metricCard("Average total score", numberText(average(completedScores)), "Across completed player results"),
   );

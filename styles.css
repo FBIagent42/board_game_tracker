@@ -330,9 +330,9 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .plays-empty p { margin: 0; font-size: 12px; line-height: 1.6; }
 .plays-error { padding: 18px; border: 1px solid #edcbc5; border-radius: 9px; color: #8d3028; background: #fff4f1; font-size: 13px; }
 .stats-section { margin-top: 34px; }
-.stats-filter { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.stats-filter label { color: var(--muted); font-size: 12px; font-weight: 600; }
-.stats-filter select { width: min(360px, 100%); min-height: 40px; padding: 0 34px 0 11px; border: 1px solid #d8dbd3; border-radius: 7px; color: var(--ink); background: white; font-size: 12px; }
+.stats-filter { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin: 0 0 20px; }
+.stats-filter label { color: var(--muted); font-size: 11px; }
+.stats-filter select { width: min(360px, 100%); padding: 9px 28px 9px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); font-size: 12px; }
 .stats-section-title, .stats-section-heading h2, .stats-panel h2 { margin: 0 0 7px; font: 600 24px 'Playfair Display', Georgia, serif; }
 .stats-section-heading { margin-bottom: 14px; }
 .stats-section-heading .intro, .stats-panel > .intro { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.55; }
@@ -394,8 +394,8 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
   .stat-card { min-height: 85px; padding: 14px 12px; }
   .stat-label { font-size: 9px; }
   .stat-card strong { font-size: 22px; }
-  .stats-filter { align-items: stretch; flex-direction: column; gap: 8px; }
-  .stats-filter select { width: 100%; }
+  .stats-filter { justify-content: space-between; gap: 10px; }
+  .stats-filter select { width: min(72%, 360px); }
   .toolbar { align-items: stretch; flex-direction: column; }
   .search-box { width: 100%; }
   .sort-control { justify-content: flex-end; }
