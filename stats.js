@@ -1,6 +1,7 @@
 let supabaseClient;
 let appUser;
 let profileUserId;
+let loadedStats;
 
 const loadingMessage = document.querySelector("#stats-loading");
 const errorMessage = document.querySelector("#stats-error");
@@ -133,19 +134,34 @@ function renderPlayerStats(players, completedPlays, resultsByPlayId) {
   }
 }
 
-function renderGameStats(completedPlays, resultsByPlayId, gamesById) {
+function renderGameStats(plays, bggPlaysByGameId, gamesById) {
   const list = document.querySelector("#stats-game-rows");
   const empty = document.querySelector("#stats-games-empty");
   list.replaceChildren();
   const stats = new Map();
-  for (const play of completedPlays) {
-    const key = Number(play.game_id);
-    if (!stats.has(key)) stats.set(key, { name: gamesById.get(key)?.name || `Game #${key}`, plays: 0, playerTotal: 0 });
-    const item = stats.get(key);
-    item.plays += 1;
-    item.playerTotal += (resultsByPlayId.get(Number(play.play_id)) || []).length;
+  for (const [gameId, bggPlays] of bggPlaysByGameId) {
+    stats.set(gameId, {
+      name: gamesById.get(gameId)?.name || `Game #${gameId}`,
+      importedPlays: bggPlays,
+      recordedPlays: 0,
+    });
   }
-  const ordered = [...stats.values()].sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
+  for (const play of plays) {
+    const key = Number(play.game_id);
+    if (!stats.has(key)) {
+      stats.set(key, {
+        name: gamesById.get(key)?.name || `Game #${key}`,
+        importedPlays: 0,
+        recordedPlays: 0,
+      });
+    }
+    const item = stats.get(key);
+    item.recordedPlays += 1;
+  }
+  const ordered = [...stats.values()]
+    .map((game) => ({ ...game, plays: game.importedPlays + game.recordedPlays }))
+    .filter((game) => game.plays > 0)
+    .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
   if (!ordered.length) {
     empty.hidden = false;
     return;
@@ -156,7 +172,11 @@ function renderGameStats(completedPlays, resultsByPlayId, gamesById) {
     row.append(
       node("span", "stats-ranked-position", index + 1),
       node("span", "stats-ranked-name", game.name),
-      node("span", "stats-ranked-count", `${game.plays} ${game.plays === 1 ? "play" : "plays"}`),
+      node(
+        "span",
+        "stats-ranked-count",
+        `${game.plays} ${game.plays === 1 ? "play" : "plays"} (${game.importedPlays} BGG + ${game.recordedPlays} recorded)`,
+      ),
     );
     list.append(row);
   }
@@ -197,9 +217,20 @@ function renderMonthlyStats(completedPlays) {
   renderBarRows(document.querySelector("#stats-month-rows"), months, Math.max(1, ...months.map((month) => month.value)));
 }
 
-function renderStats({ plays, players, resultsByPlayId, scorecardsById, gamesById }) {
-  const completedPlays = plays.filter((play) => playIsComplete(play, resultsByPlayId, scorecardsById));
-  const inProgressPlays = plays.length - completedPlays.length;
+function renderStats({ plays, players, resultsByPlayId, scorecardsById, gamesById, bggPlaysByGameId }, selectedGameId = "overall") {
+  const scopedPlays = selectedGameId === "overall"
+    ? plays
+    : plays.filter((play) => Number(play.game_id) === Number(selectedGameId));
+  const scopedBggPlays = selectedGameId === "overall"
+    ? bggPlaysByGameId
+    : new Map([[Number(selectedGameId), bggPlaysByGameId.get(Number(selectedGameId)) || 0]]);
+  const selectedGameName = selectedGameId === "overall"
+    ? "Overall"
+    : (gamesById.get(Number(selectedGameId))?.name || `Game #${selectedGameId}`);
+  document.querySelector("#stats-overview-heading").textContent = selectedGameName;
+
+  const completedPlays = scopedPlays.filter((play) => playIsComplete(play, resultsByPlayId, scorecardsById));
+  const inProgressPlays = scopedPlays.length - completedPlays.length;
   const completedScores = [];
   const playerCounts = [];
   for (const play of completedPlays) {
@@ -211,20 +242,49 @@ function renderStats({ plays, players, resultsByPlayId, scorecardsById, gamesByI
       }
     }
   }
-  const uniqueGames = new Set(completedPlays.map((play) => Number(play.game_id))).size;
+  const activeGameIds = new Set([
+    ...scopedPlays.map((play) => Number(play.game_id)),
+    ...[...scopedBggPlays].filter(([, count]) => count > 0).map(([gameId]) => gameId),
+  ]);
+  const importedPlayCount = [...scopedBggPlays.values()].reduce((sum, count) => sum + count, 0);
+  const playersForScope = selectedGameId === "overall"
+    ? players
+    : players.filter((player) => completedPlays.some((play) =>
+      (resultsByPlayId.get(Number(play.play_id)) || []).some((result) => Number(result.player_id) === Number(player.player_id))));
   const overview = document.querySelector("#stats-overview-cards");
   overview.replaceChildren(
-    metricCard("Plays logged", plays.length, "All saved plays"),
+    metricCard("Plays logged", scopedPlays.length, "All saved plays"),
+    metricCard("BGG imported plays", importedPlayCount, "Play counts from your BGG collection"),
+    metricCard("All-time plays", scopedPlays.length + importedPlayCount, "BGG counts plus saved plays"),
     metricCard("Completed plays", completedPlays.length, "Used for averages and rankings"),
     metricCard("In progress", inProgressPlays, "Saved plays with scores to finish"),
-    metricCard("Games played", uniqueGames, "Different games with completed plays"),
+    metricCard("Games with plays", activeGameIds.size, "Games with imported or saved plays"),
     metricCard("Average players", numberText(average(playerCounts)), "Players per completed play"),
     metricCard("Average total score", numberText(average(completedScores)), "Across completed player results"),
   );
-  renderPlayerStats(players, completedPlays, resultsByPlayId);
-  renderGameStats(completedPlays, resultsByPlayId, gamesById);
+  renderPlayerStats(playersForScope, completedPlays, resultsByPlayId);
+  renderGameStats(scopedPlays, scopedBggPlays, gamesById);
   renderWeekdayStats(completedPlays);
   renderMonthlyStats(completedPlays);
+}
+
+function populateGameFilter(collection, gamesById) {
+  const filter = document.querySelector("#stats-game-filter");
+  const options = collection
+    .map((item) => ({
+      id: Number(item.game_id),
+      name: gamesById.get(Number(item.game_id))?.name || `Game #${item.game_id}`,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  for (const game of options) {
+    const option = document.createElement("option");
+    option.value = String(game.id);
+    option.textContent = game.name;
+    filter.append(option);
+  }
+  filter.addEventListener("change", () => {
+    if (loadedStats) renderStats(loadedStats, filter.value);
+  });
 }
 
 async function loadStats() {
@@ -238,19 +298,29 @@ async function loadStats() {
   profileUserId = profile.user_id;
   document.querySelector("#stats-welcome").textContent = `Your stats, ${profile.username}. Completed plays are used for averages and rankings.`;
 
-  const [plays, players, scorecards, results] = await Promise.all([
+  const [plays, players, scorecards, results, collection] = await Promise.all([
     fetchAllPages(() => supabaseClient.from("play").select("play_id, game_id, scorecard_id, played_at").eq("user_id", profileUserId).order("played_at", { ascending: false })),
     fetchAllPages(() => supabaseClient.from("player").select("player_id, name").eq("user_id", profileUserId)),
     fetchAllPages(() => supabaseClient.from("scorecard").select("scorecard_id, scorecard").eq("user_id", profileUserId)),
     fetchAllPages(() => supabaseClient.from("play_player").select("play_id, player_id, score, score_breakdown, is_winner").eq("user_id", profileUserId)),
+    fetchAllPages(() => supabaseClient.from("user_collection").select("game_id, bgg_numplays").eq("user_id", profileUserId)),
   ]);
 
-  const gameIds = [...new Set(plays.map((play) => Number(play.game_id)))];
+  const bggPlaysByGameId = new Map(collection.map((item) => [
+    Number(item.game_id),
+    Math.max(0, Number(item.bgg_numplays) || 0),
+  ]));
+  const gameIds = [...new Set([
+    ...plays.map((play) => Number(play.game_id)),
+    ...bggPlaysByGameId.keys(),
+  ])];
   const games = [];
   for (let offset = 0; offset < gameIds.length; offset += 250) {
     const ids = gameIds.slice(offset, offset + 250);
     games.push(...await checked(supabaseClient.from("game").select("game_id, name").in("game_id", ids)));
   }
+  const gamesById = new Map(games.map((game) => [Number(game.game_id), game]));
+  populateGameFilter(collection, gamesById);
   const resultsByPlayId = new Map();
   for (const result of results) {
     const playId = Number(result.play_id);
@@ -258,13 +328,15 @@ async function loadStats() {
     resultsByPlayId.get(playId).push(result);
   }
 
-  renderStats({
+  loadedStats = {
     plays,
     players,
     resultsByPlayId,
     scorecardsById: new Map(scorecards.map((scorecard) => [Number(scorecard.scorecard_id), scorecard])),
-    gamesById: new Map(games.map((game) => [Number(game.game_id), game])),
-  });
+    gamesById,
+    bggPlaysByGameId,
+  };
+  renderStats(loadedStats, document.querySelector("#stats-game-filter").value);
 }
 
 document.querySelector("#stats-sign-out").addEventListener("click", async (event) => {

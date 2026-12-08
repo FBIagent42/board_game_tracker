@@ -8,7 +8,7 @@
     <title>Stats - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="stats.js?v=20261207-stats-page" defer></script>
+    <script src="stats.js?v=20261207-game-filter" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -44,6 +44,13 @@
         <div id="stats-error" class="plays-error" role="alert" hidden></div>
 
         <div id="stats-content" hidden>
+          <div class="stats-filter">
+            <label for="stats-game-filter">Show stats for</label>
+            <select id="stats-game-filter" aria-label="Filter statistics by game">
+              <option value="overall">Overall</option>
+            </select>
+          </div>
+
           <section id="stats-overview" aria-labelledby="stats-overview-heading">
             <h2 id="stats-overview-heading" class="stats-section-title">Overall</h2>
             <div id="stats-overview-cards" class="stats-overview-grid"></div>
@@ -70,9 +77,9 @@
           <div class="stats-detail-grid">
             <section class="stats-panel" aria-labelledby="stats-games-heading">
               <h2 id="stats-games-heading">Most played games</h2>
-              <p class="intro">Ranked by completed plays.</p>
+              <p class="intro">Ranked by BGG imported play counts plus plays saved in Game Shelf. Imported plays have no scores or winners.</p>
               <ol id="stats-game-rows" class="stats-ranked-list"></ol>
-              <p id="stats-games-empty" class="stats-empty" hidden>No completed plays yet.</p>
+              <p id="stats-games-empty" class="stats-empty" hidden>No imported or recorded plays yet.</p>
             </section>
 
             <section class="stats-panel" aria-labelledby="stats-weekdays-heading">
