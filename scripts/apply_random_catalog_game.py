@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-MIGRATION = ROOT / "supabase" / "migrations" / "20261208000700_random_game_player_count_mode.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261208000800_bgg_top_100_rank_filter.sql"
 
 
 def main() -> None:
@@ -42,7 +42,7 @@ def main() -> None:
         detail = error.read().decode("utf-8", errors="replace")[:2000]
         raise RuntimeError(f"Supabase random catalog game migration failed (HTTP {error.code}): {detail}") from error
 
-    print("Applied the random game player-count mode migration.")
+    print("Applied the BGG top-100 rank filter and weekly-sync migration.")
 
 
 if __name__ == "__main__":

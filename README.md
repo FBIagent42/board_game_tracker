@@ -101,6 +101,18 @@ The local scripts read `BGG_KEY` from `config.secret.json` (or the `BGG_KEY` env
 
 The scraper saves the API's XML fields as JSON Lines, including ratings/ranks, player and time recommendations, categories, mechanics, designers, artists, publishers, families, and implementations. It requests up to 20 games per API call and waits at least five seconds between calls. It resumes by skipping IDs already present in the output. `--include-versions` adds edition/version data and can make the output much larger.
 
+### Weekly BGG rank sync
+
+The `Sync BGG rankings` GitHub Actions workflow downloads BGG's official zipped rank CSV every Monday and updates `game.bgg_rank` in Supabase. It can also be started manually from the repository's Actions tab. The Top 100 filters in the collection and catalog search use this field. BGG requires a logged-in session to obtain the dump's short-lived download link; the BGG API bearer key alone cannot download it.
+
+Add these repository Actions secrets under **Settings → Secrets and variables → Actions** before enabling the workflow:
+
+- `BGG_USERNAME` and `BGG_PASSWORD`: your BGG website login, used only to obtain the dump download link.
+- `SUPABASE_URL`: the project URL.
+- `SUPABASE_SERVICE_ROLE_KEY`: the service role key used by the workflow to update ranks. Keep it out of website files and never expose it in logs.
+
+The workflow syncs the overall `rank` column for games already present in the Supabase catalog. The SQL migration seeds the current Top 100 from `data/boardgames_ranks.csv`; later weekly runs refresh ranks from BGG's dump.
+
 BGG's documented API does not provide a supported “added since” or publication date-range filter. The recent-year updater therefore filters the local ranks CSV by `yearpublished`; to discover newly listed games, that CSV must be refreshed first. A full scrape of the current 183k-ID snapshot would take at least about 12.7 hours at the required request interval, before retries and processing.
 
 ## Authentication and collection management

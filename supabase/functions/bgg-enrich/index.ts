@@ -14,6 +14,7 @@ const FIELDS = [
   "game_id",
   "is_expansion",
   "bgg_last_checked_at",
+  "bgg_rank",
   "name",
   "description",
   "year_published",

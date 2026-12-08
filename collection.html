@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f4f3ef" />
     <meta name="description" content="Browse your board game collection." />
     <title>Collection - Game Shelf</title>
-    <link rel="stylesheet" href="styles.css?v=20261208-random-pick-add-collection" />
+    <link rel="stylesheet" href="styles.css?v=20261208-top100-filter" />
     <script src="site-nav.js" defer></script>
-    <script src="app.js?v=20261208-random-pick-add-collection" defer></script>
+    <script src="app.js?v=20261208-top100-filter" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -72,6 +72,12 @@
               <option value="all">All games</option>
               <option value="expansions">Expansions</option>
               <option value="base">Base games</option>
+            </select>
+          </label>
+          <label class="sort-control" for="collection-top100-filter">BGG rank
+            <select id="collection-top100-filter">
+              <option value="all">Any rank</option>
+              <option value="top100">Top 100</option>
             </select>
           </label>
           <div class="facet-filter" data-facet-filter="collection">
@@ -148,6 +154,12 @@
               <option value="all">All games</option>
               <option value="expansions">Expansions</option>
               <option value="base">Base games</option>
+            </select>
+          </label>
+          <label class="sort-control" for="catalog-top100-filter">BGG rank
+            <select id="catalog-top100-filter">
+              <option value="all">Any rank</option>
+              <option value="top100">Top 100</option>
             </select>
           </label>
           <div class="facet-filter" data-facet-filter="catalog">

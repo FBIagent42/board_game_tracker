@@ -5,8 +5,10 @@ const grid = document.querySelector("#game-grid");
 const searchInput = document.querySelector("#game-search");
 const sortSelect = document.querySelector("#game-sort");
 const collectionExpansionFilter = document.querySelector("#collection-expansion-filter");
+const collectionTop100Filter = document.querySelector("#collection-top100-filter");
 const catalogInput = document.querySelector("#catalog-query");
 const catalogExpansionFilter = document.querySelector("#catalog-expansion-filter");
+const catalogTop100Filter = document.querySelector("#catalog-top100-filter");
 const catalogStatus = document.querySelector("#catalog-status");
 const catalogResults = document.querySelector("#catalog-results");
 const bggImportDialog = document.querySelector("#bgg-import-dialog");
@@ -197,7 +199,7 @@ function showMessage(element, text, isError = false) {
 async function loadCollection() {
   const [rows, baseGameLinks] = await Promise.all([
     supabaseGet("user_collection", {
-      select: "game_id,numplays,own,date_added,game:game(name,description,year_published,game_weight,avg_rating,bayes_avg_rating,min_players,max_players,community_age_rec,best_players,manufacturer_playtime,community_min_playtime,community_max_playtime,manufacturer_age_rec,image_url,bgg_url,is_expansion)",
+      select: "game_id,numplays,own,date_added,game:game(name,description,year_published,game_weight,avg_rating,bayes_avg_rating,bgg_rank,min_players,max_players,community_age_rec,best_players,manufacturer_playtime,community_min_playtime,community_max_playtime,manufacturer_age_rec,image_url,bgg_url,is_expansion)",
       user_id: `eq.${currentUser.user_id}`,
       own: "eq.true",
     }),
@@ -337,13 +339,14 @@ async function searchCatalog(rawQuery) {
   showMessage(catalogStatus, "Searching the game catalog…");
   try {
     const searchParams = {
-      select: "game_id,name,is_expansion,description,year_published,game_weight,min_players,max_players,manufacturer_playtime,community_min_playtime,community_max_playtime,manufacturer_age_rec,image_url,bgg_last_checked_at",
+      select: "game_id,name,is_expansion,description,year_published,game_weight,avg_rating,bayes_avg_rating,bgg_rank,min_players,max_players,manufacturer_playtime,community_min_playtime,community_max_playtime,manufacturer_age_rec,image_url,bgg_last_checked_at",
       name: `ilike.%${query}%`,
       order: "name.asc",
       limit: "80",
     };
     if (catalogExpansionFilter.value === "expansions") searchParams.is_expansion = "eq.true";
     if (catalogExpansionFilter.value === "base") searchParams.is_expansion = "eq.false";
+    if (catalogTop100Filter.value === "top100") searchParams.bgg_rank = "lte.100";
     const matches = await supabaseGet("game", searchParams);
     if (requestId !== activeSearch) return;
 
@@ -498,6 +501,9 @@ function getFilteredCollectionGames() {
   const sortBy = sortSelect.value;
   const searched = games.filter((game) => game.name.toLocaleLowerCase().includes(search));
   let expandedFiltered = filterGamesByExpansion(searched, collectionExpansionFilter.value);
+  if (collectionTop100Filter.value === "top100") {
+    expandedFiltered = expandedFiltered.filter((game) => Number(game.bgg_rank) >= 1 && Number(game.bgg_rank) <= 100);
+  }
   const filtered = filterGamesByFacets(expandedFiltered, "collection", collectionClassifications);
   filtered.sort((a, b) => {
     const facetScore = facetMatchScore(b, "collection", collectionClassifications)
@@ -514,6 +520,7 @@ function getFilteredCollectionGames() {
 }
 
 function randomGameMatchesFilters(game, classifications, filters) {
+  if (filters.top100Only && !(Number(game.bgg_rank) >= 1 && Number(game.bgg_rank) <= 100)) return false;
   if (filters.expansion === "base" && game.is_expansion !== false) return false;
   if (filters.expansion === "expansions" && game.is_expansion !== true) return false;
   if (filters.playerCount !== null) {
@@ -539,6 +546,7 @@ async function fetchRandomCatalogGame() {
   const filters = {
     query: catalogInput.value.trim(),
     expansion: catalogExpansionFilter.value,
+    top100Only: catalogTop100Filter.value === "top100",
     categories: [...facetSelections.catalog.categories],
     mechanics: [...facetSelections.catalog.mechanics],
     playerCountMode: document.querySelector("#random-game-player-mode").value,
@@ -571,6 +579,7 @@ async function fetchRandomCatalogGame() {
         p_player_count: filters.playerCount,
         p_player_count_mode: filters.playerCountMode,
         p_max_playtime: filters.maxPlaytime,
+        p_top100_only: filters.top100Only,
         p_excluded_game_ids: [...excludedGameIds],
         p_candidate_limit: candidateLimit,
       });
@@ -1064,8 +1073,13 @@ catalogInput.addEventListener("input", () => {
 searchInput.addEventListener("input", renderCollection);
 sortSelect.addEventListener("change", renderCollection);
 collectionExpansionFilter.addEventListener("change", renderCollection);
+collectionTop100Filter.addEventListener("change", renderCollection);
 document.querySelector("#random-catalog-game").addEventListener("click", fetchRandomCatalogGame);
 catalogExpansionFilter.addEventListener("change", () => {
+  clearTimeout(searchTimer);
+  searchCatalog(catalogInput.value);
+});
+catalogTop100Filter.addEventListener("change", () => {
   clearTimeout(searchTimer);
   searchCatalog(catalogInput.value);
 });

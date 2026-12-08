@@ -2,6 +2,7 @@
   game_id bigint primary key,
   is_expansion boolean,
   bgg_last_checked_at timestamptz,
+  bgg_rank integer,
   name text not null,
   description text,
   year_published integer,
@@ -21,6 +22,8 @@
 );
 alter table public.game add column if not exists is_expansion boolean;
 alter table public.game add column if not exists bgg_last_checked_at timestamptz;
+alter table public.game add column if not exists bgg_rank integer;
+create index if not exists game_bgg_rank_idx on public.game(bgg_rank);
 create table if not exists public.bgg_request_gate (
   id smallint primary key check (id = 1),
   next_allowed_at timestamptz not null default '-infinity'
@@ -566,6 +569,7 @@ create index if not exists game_mechanic_name_idx on public.game_mechanic(mechan
 create index if not exists game_subcategory_name_idx on public.game_subcategory(subcategory_name);
 create index if not exists game_theme_name_idx on public.game_theme(theme_name);
 drop function if exists public.random_catalog_game(text, text, text[], text[]);
+drop function if exists public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer);
 create or replace function public.random_catalog_game(
   p_name_query text default null,
   p_expansion_filter text default 'all',
@@ -575,7 +579,8 @@ create or replace function public.random_catalog_game(
   p_player_count_mode text default 'supports',
   p_max_playtime integer default null,
   p_excluded_game_ids bigint[] default '{}'::bigint[],
-  p_candidate_limit integer default 12
+  p_candidate_limit integer default 12,
+  p_top100_only boolean default false
 )
 returns setof public.game
 language plpgsql
@@ -604,6 +609,7 @@ begin
   select g.*
   from public.game as g
   where (nullif(btrim(p_name_query), '') is null or g.name ilike '%' || btrim(p_name_query) || '%')
+    and (not p_top100_only or g.bgg_rank between 1 and 100)
     and (p_expansion_filter = 'all'
       or g.is_expansion is null
       or (p_expansion_filter = 'base' and g.is_expansion is false)
@@ -639,6 +645,28 @@ begin
     and not (g.game_id = any(coalesce(p_excluded_game_ids, '{}'::bigint[])))
   order by random()
   limit p_candidate_limit;
+end;
+$$;
+create or replace function public.sync_bgg_ranks(p_rows jsonb)
+returns integer
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+declare
+  updated_count integer;
+begin
+  if jsonb_typeof(p_rows) <> 'array' then
+    raise exception 'Rank updates must be a JSON array.';
+  end if;
+  update public.game as game
+  set bgg_rank = ranked.bgg_rank
+  from jsonb_to_recordset(p_rows) as ranked(game_id bigint, bgg_rank integer)
+  where game.game_id = ranked.game_id
+    and ranked.bgg_rank is not null
+    and ranked.bgg_rank >= 0;
+  get diagnostics updated_count = row_count;
+  return updated_count;
 end;
 $$;
 grant select, insert, update, delete on all tables in schema public to service_role;
@@ -707,8 +735,10 @@ revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, 
 grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
 revoke all on function public.set_expansion_base_game_link(bigint, bigint, boolean) from public, anon;
 grant execute on function public.set_expansion_base_game_link(bigint, bigint, boolean) to authenticated;
-revoke all on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer) from public, anon;
-grant execute on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer) to authenticated;
+revoke all on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer, boolean) from public, anon;
+grant execute on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer, boolean) to authenticated;
+revoke all on function public.sync_bgg_ranks(jsonb) from public, anon, authenticated;
+grant execute on function public.sync_bgg_ranks(jsonb) to service_role;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;
