@@ -854,6 +854,12 @@ function showGameDetails(game) {
   const rating = game.avg_rating ? `${Number(game.avg_rating).toFixed(2)} / 10` : "Not rated";
   const bayesRating = game.bayes_avg_rating ? `${Number(game.bayes_avg_rating).toFixed(2)} / 10` : "Not listed";
   const weight = game.game_weight ? `${Number(game.game_weight).toFixed(2)} / 5` : "Not listed";
+  const bggRankValue = game.bgg_rank === null || game.bgg_rank === undefined || game.bgg_rank === ""
+    ? null
+    : Number(game.bgg_rank);
+  const bggRank = bggRankValue === null
+    ? "Not listed"
+    : Number.isInteger(bggRankValue) && bggRankValue > 0 ? `#${bggRankValue}` : "Unranked";
   const age = game.manufacturer_age_rec
     ? `${game.manufacturer_age_rec}+ (publisher)`
     : game.community_age_rec ? `${game.community_age_rec}+ (community)` : "Not listed";
@@ -864,6 +870,7 @@ function showGameDetails(game) {
     ["Best with", game.best_players || "Not listed"],
     ["Community rating", rating],
     ["BGG rating", bayesRating],
+    ["BGG rank", bggRank],
     ["Complexity", weight],
     ["Plays in your collection", `${Number(game.plays || 0)}`],
   ];
