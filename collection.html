@@ -8,7 +8,7 @@
     <title>Collection - Game Shelf</title>
     <link rel="stylesheet" href="styles.css?v=20261208-random-picker-tab" />
     <script src="site-nav.js" defer></script>
-    <script src="app.js?v=20261208-random-picker-tab" defer></script>
+    <script src="app.js?v=20261208-player-count-mode" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -112,7 +112,7 @@
         <div class="catalog-toolbar">
           <div class="catalog-random-controls" aria-label="Random game filters">
             <span class="random-filter-heading">Random game</span>
-            <label class="sort-control random-game-criterion" for="random-game-player-filter">Players
+            <label class="sort-control random-game-criterion" for="random-game-player-filter">Player count
               <select id="random-game-player-filter">
                 <option value="">Any</option>
                 <option value="1">1</option>
@@ -123,6 +123,12 @@
                 <option value="6">6</option>
                 <option value="7">7</option>
                 <option value="8">8</option>
+              </select>
+            </label>
+            <label class="sort-control random-game-criterion" for="random-game-player-mode">Player range
+              <select id="random-game-player-mode">
+                <option value="supports">Can support this count</option>
+                <option value="exact">Only this count</option>
               </select>
             </label>
             <label class="sort-control random-game-criterion" for="random-game-time-filter">Max time

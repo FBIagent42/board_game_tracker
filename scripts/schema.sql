@@ -572,6 +572,7 @@ create or replace function public.random_catalog_game(
   p_categories text[] default '{}'::text[],
   p_mechanics text[] default '{}'::text[],
   p_player_count integer default null,
+  p_player_count_mode text default 'supports',
   p_max_playtime integer default null,
   p_excluded_game_ids bigint[] default '{}'::bigint[],
   p_candidate_limit integer default 12
@@ -589,6 +590,9 @@ begin
   if p_player_count is not null and p_player_count not between 1 and 30 then
     raise exception 'Choose a player count between 1 and 30.';
   end if;
+  if p_player_count_mode not in ('supports', 'exact') then
+    raise exception 'Choose a valid player count mode.';
+  end if;
   if p_max_playtime is not null and p_max_playtime not between 1 and 1440 then
     raise exception 'Choose a play time between 1 and 1440 minutes.';
   end if;
@@ -605,8 +609,14 @@ begin
       or (p_expansion_filter = 'base' and g.is_expansion is false)
       or (p_expansion_filter = 'expansions' and g.is_expansion is true))
     and (p_player_count is null
-      or ((g.min_players is null or g.min_players <= p_player_count)
-        and (g.max_players is null or g.max_players >= p_player_count)))
+      or g.min_players is null
+      or g.max_players is null
+      or (p_player_count_mode = 'exact'
+        and g.min_players = p_player_count
+        and g.max_players = p_player_count)
+      or (p_player_count_mode = 'supports'
+        and g.min_players <= p_player_count
+        and g.max_players >= p_player_count))
     and (p_max_playtime is null
       or coalesce(g.community_max_playtime, g.manufacturer_playtime, g.community_min_playtime) is null
       or coalesce(g.community_max_playtime, g.manufacturer_playtime, g.community_min_playtime) <= p_max_playtime)
@@ -697,8 +707,8 @@ revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, 
 grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
 revoke all on function public.set_expansion_base_game_link(bigint, bigint, boolean) from public, anon;
 grant execute on function public.set_expansion_base_game_link(bigint, bigint, boolean) to authenticated;
-revoke all on function public.random_catalog_game(text, text, text[], text[], integer, integer, bigint[], integer) from public, anon;
-grant execute on function public.random_catalog_game(text, text, text[], text[], integer, integer, bigint[], integer) to authenticated;
+revoke all on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer) from public, anon;
+grant execute on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer) to authenticated;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;

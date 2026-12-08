@@ -513,9 +513,12 @@ function randomGameMatchesFilters(game, classifications, filters) {
   if (filters.expansion === "base" && game.is_expansion !== false) return false;
   if (filters.expansion === "expansions" && game.is_expansion !== true) return false;
   if (filters.playerCount !== null) {
-    if (game.min_players === null || game.min_players === undefined
-      || game.max_players === null || game.max_players === undefined
-      || Number(game.min_players) > filters.playerCount || Number(game.max_players) < filters.playerCount) return false;
+    const minPlayers = Number(game.min_players);
+    const maxPlayers = Number(game.max_players);
+    if (!Number.isFinite(minPlayers) || !Number.isFinite(maxPlayers)) return false;
+    if (filters.playerCountMode === "exact") {
+      if (minPlayers !== filters.playerCount || maxPlayers !== filters.playerCount) return false;
+    } else if (minPlayers > filters.playerCount || maxPlayers < filters.playerCount) return false;
   }
   if (filters.maxPlaytime !== null) {
     const playtime = Number(game.community_max_playtime || game.manufacturer_playtime || game.community_min_playtime);
@@ -534,6 +537,7 @@ async function fetchRandomCatalogGame() {
     expansion: catalogExpansionFilter.value,
     categories: [...facetSelections.catalog.categories],
     mechanics: [...facetSelections.catalog.mechanics],
+    playerCountMode: document.querySelector("#random-game-player-mode").value,
     playerCount: document.querySelector("#random-game-player-filter").value === ""
       ? null
       : Number(document.querySelector("#random-game-player-filter").value),
@@ -561,6 +565,7 @@ async function fetchRandomCatalogGame() {
         p_categories: filters.categories,
         p_mechanics: filters.mechanics,
         p_player_count: filters.playerCount,
+        p_player_count_mode: filters.playerCountMode,
         p_max_playtime: filters.maxPlaytime,
         p_excluded_game_ids: [...excludedGameIds],
         p_candidate_limit: candidateLimit,
