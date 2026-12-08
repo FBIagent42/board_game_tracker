@@ -64,7 +64,25 @@ begin
     select 1
     from unnest(coalesce(p_expansion_game_ids, '{}'::bigint[])) as requested(expansion_game_id)
     left join public.game as expansion on expansion.game_id = requested.expansion_game_id
-    where expansion.game_id is null or expansion.is_expansion is distinct from true
+    where expansion.game_id is null
+      or expansion.is_expansion is distinct from true
+      or (
+        not exists (
+          select 1 from public.user_collection as collection
+          where collection.user_id = v_user_id
+            and collection.game_id = expansion.game_id
+            and collection.own is true
+        )
+        and not (
+          p_play_id is not null
+          and exists (
+            select 1 from public.play_expansion as existing
+            where existing.user_id = v_user_id
+              and existing.play_id = p_play_id
+              and existing.expansion_game_id = expansion.game_id
+          )
+        )
+      )
   ) then
     raise exception 'Every selected add-on must be a listed expansion.';
   end if;

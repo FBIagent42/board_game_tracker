@@ -8,7 +8,7 @@
     <title>Plays - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="plays.js?v=20261207-play-expansions" defer></script>
+    <script src="plays.js?v=20261208-collection-expansions" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -76,9 +76,10 @@
                   <p id="play-selected-game" class="play-selection-summary" hidden></p>
                   <div id="play-expansion-picker" class="play-expansion-picker" hidden>
                     <label class="play-field-label" for="play-expansion-search">Add expansions (optional)</label>
-                    <input id="play-expansion-search" class="play-text-input" type="search" autocomplete="off" placeholder="Search the expansion catalog" />
+                    <input id="play-expansion-search" class="play-text-input" type="search" autocomplete="off" placeholder="Search expansions in your collection" />
                     <div id="play-expansion-results" class="play-game-results" role="listbox" aria-label="Expansion search results" hidden></div>
                     <div id="play-selected-expansions" class="play-selected-expansions" aria-live="polite"></div>
+                    <p id="play-expansion-collection-empty" class="play-selection-summary" hidden>No expansions in your collection yet.</p>
                   </div>
                 </section>
                 <section class="play-setup-section" aria-labelledby="play-players-heading">
