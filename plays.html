@@ -8,7 +8,7 @@
     <title>Plays - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="plays.js?v=20261208-fate-wheel-labels" defer></script>
+    <script src="plays.js?v=20261208-fate-wheel-filters" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -195,12 +195,44 @@
     <dialog id="fate-wheel-dialog" class="fate-wheel-dialog" aria-labelledby="fate-wheel-title">
       <button id="close-fate-wheel" class="game-default-dialog-close" type="button" aria-label="Close wheel">&times;</button>
       <h2 id="fate-wheel-title">Let fate decide</h2>
-      <p id="fate-wheel-instructions" class="intro">Click the wheel to pick a base game from your collection.</p>
+      <p id="fate-wheel-instructions" class="intro">Set any filters or choose specific games, then click the wheel to pick. Filters combine across groups; within categories or mechanics, any selected option matches.</p>
+      <section class="fate-wheel-filters" aria-label="Game wheel filters">
+        <div class="fate-wheel-number-filters">
+          <label>Players
+            <input id="fate-wheel-player-filter" type="number" min="1" max="30" inputmode="numeric" placeholder="Any number" />
+          </label>
+          <label>Max play time (minutes)
+            <input id="fate-wheel-time-filter" type="number" min="1" max="1440" inputmode="numeric" placeholder="Any time" />
+          </label>
+        </div>
+        <details class="fate-wheel-filter-details">
+          <summary>Categories / genres <span id="fate-wheel-category-count">Any</span></summary>
+          <input id="fate-wheel-category-search" class="fate-wheel-filter-search" type="search" placeholder="Find a category" autocomplete="off" />
+          <div id="fate-wheel-category-options" class="fate-wheel-checklist" role="group" aria-label="Filter by categories"></div>
+        </details>
+        <details class="fate-wheel-filter-details">
+          <summary>Mechanics <span id="fate-wheel-mechanic-count">Any</span></summary>
+          <input id="fate-wheel-mechanic-search" class="fate-wheel-filter-search" type="search" placeholder="Find a mechanic" autocomplete="off" />
+          <div id="fate-wheel-mechanic-options" class="fate-wheel-checklist" role="group" aria-label="Filter by mechanics"></div>
+        </details>
+        <details class="fate-wheel-filter-details fate-wheel-game-details">
+          <summary>Choose specific games <span id="fate-wheel-game-count">All matching</span></summary>
+          <input id="fate-wheel-game-search" class="fate-wheel-filter-search" type="search" placeholder="Find a base game" autocomplete="off" />
+          <div id="fate-wheel-game-options" class="fate-wheel-checklist" role="group" aria-label="Choose games for the wheel"></div>
+          <p class="fate-wheel-filter-note">Selected games are further narrowed by any player, time, category, or mechanic filters.</p>
+        </details>
+      </section>
       <div class="fate-wheel-stage">
         <span class="fate-wheel-pointer" aria-hidden="true"></span>
         <button id="spin-fate-wheel" class="fate-wheel-spin" type="button" aria-label="Spin the game wheel">
           <canvas id="fate-wheel-canvas" width="600" height="600" aria-hidden="true"></canvas>
         </button>
+      </div>
+      <div id="fate-wheel-picked-game" class="fate-wheel-picked-game" hidden>
+        <div class="fate-wheel-picked-cover">
+          <img id="fate-wheel-picked-image" alt="" hidden />
+          <span id="fate-wheel-picked-placeholder" aria-hidden="true">🎲</span>
+        </div>
       </div>
       <p id="fate-wheel-result" class="fate-wheel-result" role="status" aria-live="polite">Your next game awaits.</p>
       <div id="fate-wheel-choice-actions" class="fate-wheel-choice-actions" hidden>

@@ -29,6 +29,11 @@ let pendingPlayers = [];
 let nextPendingPlayerId = -1;
 let selectedExpansions = [];
 let fateWheelGames = [];
+let fateWheelAllGames = [];
+let fateWheelClassifications = new Map();
+let fateWheelSelectedCategories = new Set();
+let fateWheelSelectedMechanics = new Set();
+let fateWheelManualSelection = new Set();
 let fateWheelSelectedGame = null;
 let fateWheelRotation = 0;
 let fateWheelSpinTimer;
@@ -536,6 +541,125 @@ function choosePlayGame(game) {
   document.querySelector("#play-form-error").hidden = true;
 }
 
+async function fetchAllPlayRows(makeQuery) {
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = await checked(makeQuery().range(offset, offset + 999));
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
+async function loadFateWheelClassifications(games) {
+  const classifications = new Map(games.map((game) => [Number(game.game_id), { categories: [], mechanics: [] }]));
+  const gameIds = games.map((game) => Number(game.game_id));
+  for (let start = 0; start < gameIds.length; start += 100) {
+    const batch = gameIds.slice(start, start + 100);
+    const [categories, mechanics] = await Promise.all([
+      fetchAllPlayRows(() => supabaseClient.from("game_subcategory").select("game_id, subcategory_name").in("game_id", batch).order("game_id").order("subcategory_name")),
+      fetchAllPlayRows(() => supabaseClient.from("game_mechanic").select("game_id, mechanic_name").in("game_id", batch).order("game_id").order("mechanic_name")),
+    ]);
+    for (const row of categories) classifications.get(Number(row.game_id))?.categories.push(row.subcategory_name);
+    for (const row of mechanics) classifications.get(Number(row.game_id))?.mechanics.push(row.mechanic_name);
+  }
+  return classifications;
+}
+
+function renderFateWheelFacetOptions(container, values, selectedValues, datasetKey, query) {
+  container.replaceChildren();
+  const normalized = query.trim().toLocaleLowerCase();
+  const matches = values.filter((value) => !normalized || value.toLocaleLowerCase().includes(normalized));
+  if (!matches.length) {
+    container.append(node("p", "fate-wheel-filter-empty", values.length ? "No matching options." : "No classification data for your games."));
+    return;
+  }
+  for (const value of matches) {
+    const label = node("label", "fate-wheel-check-option");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedValues.has(value);
+    checkbox.dataset[datasetKey] = value;
+    label.append(checkbox, node("span", "", value));
+    container.append(label);
+  }
+}
+
+function renderFateWheelGameOptions(query) {
+  const container = document.querySelector("#fate-wheel-game-options");
+  container.replaceChildren();
+  const normalized = query.trim().toLocaleLowerCase();
+  const matches = fateWheelAllGames.filter((game) => !normalized || game.name.toLocaleLowerCase().includes(normalized));
+  if (!matches.length) {
+    container.append(node("p", "fate-wheel-filter-empty", "No matching games in your collection."));
+    return;
+  }
+  for (const game of matches) {
+    const label = node("label", "fate-wheel-check-option");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = fateWheelManualSelection.has(Number(game.game_id));
+    checkbox.value = String(game.game_id);
+    checkbox.dataset.wheelGame = "true";
+    label.append(checkbox, node("span", "", game.name));
+    container.append(label);
+  }
+}
+
+function populateFateWheelFilters() {
+  const categories = [...new Set([...fateWheelClassifications.values()].flatMap((game) => game.categories))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  const mechanics = [...new Set([...fateWheelClassifications.values()].flatMap((game) => game.mechanics))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  renderFateWheelFacetOptions(document.querySelector("#fate-wheel-category-options"), categories, fateWheelSelectedCategories, "wheelCategory", document.querySelector("#fate-wheel-category-search").value);
+  renderFateWheelFacetOptions(document.querySelector("#fate-wheel-mechanic-options"), mechanics, fateWheelSelectedMechanics, "wheelMechanic", document.querySelector("#fate-wheel-mechanic-search").value);
+  renderFateWheelGameOptions(document.querySelector("#fate-wheel-game-search").value);
+  document.querySelector("#fate-wheel-category-count").textContent = fateWheelSelectedCategories.size ? `${fateWheelSelectedCategories.size} selected` : "Any";
+  document.querySelector("#fate-wheel-mechanic-count").textContent = fateWheelSelectedMechanics.size ? `${fateWheelSelectedMechanics.size} selected` : "Any";
+  document.querySelector("#fate-wheel-game-count").textContent = fateWheelManualSelection.size ? `${fateWheelManualSelection.size} selected` : "All matching";
+}
+
+function updateFateWheelPool() {
+  resetFateWheel();
+  const playerValue = document.querySelector("#fate-wheel-player-filter").value;
+  const playerCount = playerValue === "" ? null : Number(playerValue);
+  const timeValue = document.querySelector("#fate-wheel-time-filter").value;
+  const maxPlayTime = timeValue === "" ? null : Number(timeValue);
+  let pool = fateWheelAllGames.filter((game) =>
+    fateWheelManualSelection.size === 0 || fateWheelManualSelection.has(Number(game.game_id)));
+  if (playerCount !== null) {
+    pool = pool.filter((game) => game.min_players !== null && game.min_players !== undefined
+      && game.max_players !== null && game.max_players !== undefined
+      && Number(game.min_players) <= playerCount && Number(game.max_players) >= playerCount);
+  }
+  if (maxPlayTime !== null) {
+    pool = pool.filter((game) => {
+      const estimatedMinutes = Number(game.community_max_playtime || game.community_min_playtime || game.manufacturer_playtime);
+      return Number.isFinite(estimatedMinutes) && estimatedMinutes > 0 && estimatedMinutes <= maxPlayTime;
+    });
+  }
+  if (fateWheelSelectedCategories.size) {
+    pool = pool.filter((game) => {
+      const categories = fateWheelClassifications.get(Number(game.game_id))?.categories || [];
+      return [...fateWheelSelectedCategories].some((category) => categories.includes(category));
+    });
+  }
+  if (fateWheelSelectedMechanics.size) {
+    pool = pool.filter((game) => {
+      const mechanics = fateWheelClassifications.get(Number(game.game_id))?.mechanics || [];
+      return [...fateWheelSelectedMechanics].some((mechanic) => mechanics.includes(mechanic));
+    });
+  }
+  fateWheelGames = pool;
+  drawFateWheel();
+  const spinButton = document.querySelector("#spin-fate-wheel");
+  spinButton.disabled = pool.length === 0;
+  document.querySelector("#fate-wheel-picked-game").hidden = true;
+  document.querySelector("#fate-wheel-picked-image").removeAttribute("src");
+  document.querySelector("#fate-wheel-result").textContent = pool.length
+    ? `${pool.length} ${pool.length === 1 ? "game matches" : "games match"} these filters. Click the wheel to spin.`
+    : "No games match these filters. Adjust them or choose different games.";
+}
+
 function drawFateWheel() {
   const canvas = document.querySelector("#fate-wheel-canvas");
   const context = canvas.getContext("2d");
@@ -624,15 +748,33 @@ function resetFateWheel() {
 
 function openFateWheel() {
   const dialog = document.querySelector("#fate-wheel-dialog");
-  const spinButton = document.querySelector("#spin-fate-wheel");
-  fateWheelGames = [...baseCollectionGameOptions];
+  fateWheelAllGames = [...baseCollectionGameOptions];
+  const availableIds = new Set(fateWheelAllGames.map((game) => Number(game.game_id)));
+  fateWheelManualSelection = new Set([...fateWheelManualSelection].filter((gameId) => availableIds.has(gameId)));
+  populateFateWheelFilters();
   resetFateWheel();
-  drawFateWheel();
-  spinButton.disabled = fateWheelGames.length === 0;
-  document.querySelector("#fate-wheel-result").textContent = fateWheelGames.length
-    ? `${fateWheelGames.length} base ${fateWheelGames.length === 1 ? "game" : "games"} on the wheel. Click to spin.`
-    : "Your collection does not have any base games yet.";
+  updateFateWheelPool();
+  if (!fateWheelAllGames.length) document.querySelector("#fate-wheel-result").textContent = "Your collection does not have any base games yet.";
   dialog.showModal();
+}
+
+function showFateWheelPickedGame(game) {
+  const image = document.querySelector("#fate-wheel-picked-image");
+  const placeholder = document.querySelector("#fate-wheel-picked-placeholder");
+  document.querySelector("#fate-wheel-picked-game").hidden = !game;
+  image.onerror = null;
+  image.removeAttribute("src");
+  image.hidden = true;
+  placeholder.hidden = false;
+  if (!game?.image_url) return;
+  image.alt = `${game.name} cover`;
+  image.onerror = () => {
+    image.hidden = true;
+    placeholder.hidden = false;
+  };
+  image.src = game.image_url;
+  image.hidden = false;
+  placeholder.hidden = true;
 }
 
 function spinFateWheel() {
@@ -657,6 +799,7 @@ function spinFateWheel() {
   fateWheelSpinTimer = setTimeout(() => {
     fateWheelIsSpinning = false;
     fateWheelSelectedGame = fateWheelGames[chosenIndex];
+    showFateWheelPickedGame(fateWheelSelectedGame);
     result.textContent = `Fate picked ${fateWheelSelectedGame.name}. Use it for this play?`;
     actions.hidden = false;
     spinButton.disabled = true;
@@ -953,7 +1096,7 @@ async function loadPageData() {
     checked(supabaseClient.from("scorecard").select("scorecard_id, scorecard, created_at").eq("user_id", userId).order("created_at", { ascending: false })),
     checked(supabaseClient.from("play_player").select("play_id, player_id, score, score_breakdown, is_winner").eq("user_id", userId)),
     checked(supabaseClient.from("user_collection")
-      .select("game_id, game:game!inner(game_id, name, year_published, is_expansion)")
+      .select("game_id, game:game!inner(game_id, name, year_published, is_expansion, min_players, max_players, manufacturer_playtime, community_min_playtime, community_max_playtime, image_url)")
       .eq("user_id", userId)
       .eq("own", true)
       .order("game_id", { ascending: true })),
@@ -967,6 +1110,7 @@ async function loadPageData() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   baseCollectionGameOptions = collectionGameOptions.filter((game) => game.is_expansion === false);
   expansionCollectionOptions = collectionGameOptions.filter((game) => game.is_expansion === true);
+  fateWheelClassifications = await loadFateWheelClassifications(baseCollectionGameOptions);
   expansionBaseGameIdsByExpansionId = new Map();
   for (const link of expansionBaseGameLinks) {
     const expansionId = Number(link.expansion_game_id);
@@ -1320,11 +1464,53 @@ document.querySelector("#play-game-results").addEventListener("click", (event) =
 });
 document.querySelector("#open-fate-wheel").addEventListener("click", openFateWheel);
 document.querySelector("#spin-fate-wheel").addEventListener("click", spinFateWheel);
+for (const selector of ["#fate-wheel-player-filter", "#fate-wheel-time-filter"]) {
+  document.querySelector(selector).addEventListener("input", updateFateWheelPool);
+}
+document.querySelector("#fate-wheel-category-search").addEventListener("input", (event) => {
+  const values = [...new Set([...fateWheelClassifications.values()].flatMap((game) => game.categories))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  renderFateWheelFacetOptions(document.querySelector("#fate-wheel-category-options"), values, fateWheelSelectedCategories, "wheelCategory", event.currentTarget.value);
+});
+document.querySelector("#fate-wheel-mechanic-search").addEventListener("input", (event) => {
+  const values = [...new Set([...fateWheelClassifications.values()].flatMap((game) => game.mechanics))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  renderFateWheelFacetOptions(document.querySelector("#fate-wheel-mechanic-options"), values, fateWheelSelectedMechanics, "wheelMechanic", event.currentTarget.value);
+});
+document.querySelector("#fate-wheel-game-search").addEventListener("input", (event) => {
+  renderFateWheelGameOptions(event.currentTarget.value);
+});
+document.querySelector("#fate-wheel-category-options").addEventListener("change", (event) => {
+  const checkbox = event.target.closest("[data-wheel-category]");
+  if (!checkbox) return;
+  if (checkbox.checked) fateWheelSelectedCategories.add(checkbox.dataset.wheelCategory);
+  else fateWheelSelectedCategories.delete(checkbox.dataset.wheelCategory);
+  populateFateWheelFilters();
+  updateFateWheelPool();
+});
+document.querySelector("#fate-wheel-mechanic-options").addEventListener("change", (event) => {
+  const checkbox = event.target.closest("[data-wheel-mechanic]");
+  if (!checkbox) return;
+  if (checkbox.checked) fateWheelSelectedMechanics.add(checkbox.dataset.wheelMechanic);
+  else fateWheelSelectedMechanics.delete(checkbox.dataset.wheelMechanic);
+  populateFateWheelFilters();
+  updateFateWheelPool();
+});
+document.querySelector("#fate-wheel-game-options").addEventListener("change", (event) => {
+  const checkbox = event.target.closest("[data-wheel-game]");
+  if (!checkbox) return;
+  const gameId = Number(checkbox.value);
+  if (checkbox.checked) fateWheelManualSelection.add(gameId);
+  else fateWheelManualSelection.delete(gameId);
+  populateFateWheelFilters();
+  updateFateWheelPool();
+});
 document.querySelector("#close-fate-wheel").addEventListener("click", () => {
   document.querySelector("#fate-wheel-dialog").close();
 });
 document.querySelector("#reject-fate-game").addEventListener("click", () => {
   fateWheelSelectedGame = null;
+  showFateWheelPickedGame(null);
   document.querySelector("#fate-wheel-choice-actions").hidden = true;
   document.querySelector("#spin-fate-wheel").disabled = false;
   document.querySelector("#fate-wheel-result").textContent = "No game selected. Click the wheel to spin again.";
