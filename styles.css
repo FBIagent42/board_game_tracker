@@ -154,6 +154,16 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .game-detail-type { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
 .game-detail-title-block a { color: var(--green); font-size: 12px; font-weight: 700; }
 .game-detail-play-button { margin-top: 15px; }
+.expansion-base-game-panel { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #f7f8f4; }
+.expansion-base-game-status { margin: 0 0 9px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.expansion-base-game-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.expansion-base-game-picker { margin-top: 12px; }
+.expansion-base-game-picker .play-text-input { margin-bottom: 0; }
+.expansion-base-game-results { max-height: 180px; margin: 7px 0 9px; overflow-y: auto; border: 1px solid var(--line); border-radius: 7px; background: white; }
+.expansion-base-game-result { width: 100%; min-height: 38px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid #eff0eb; color: var(--ink); background: white; text-align: left; font-size: 11px; }
+.expansion-base-game-result:last-child { border-bottom: 0; }
+.expansion-base-game-result:hover { background: #f3f5f1; }
+.expansion-base-game-panel .message { margin: 9px 0 0; font-size: 11px; }
 .game-detail-description { margin: 24px 0; color: #505952; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
 .game-detail-stats { display: grid; grid-template-columns: minmax(130px, .7fr) 1.3fr; gap: 0; margin: 0; border-top: 1px solid var(--line); }
 .game-detail-stats dt, .game-detail-stats dd { margin: 0; padding: 11px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }

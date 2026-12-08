@@ -149,6 +149,20 @@
           <p id="game-detail-year" class="game-year"></p>
           <h2 id="game-detail-title"></h2>
           <p id="game-detail-type" class="game-detail-type"></p>
+          <section id="expansion-base-game-controls" class="expansion-base-game-panel" hidden>
+            <p id="expansion-base-game-status" class="expansion-base-game-status"></p>
+            <div class="expansion-base-game-actions">
+              <button id="set-expansion-base-game" class="button-secondary" type="button">Set base game</button>
+              <button id="clear-expansion-base-game" class="button-secondary" type="button" hidden>Clear link</button>
+            </div>
+            <div id="expansion-base-game-picker" class="expansion-base-game-picker" hidden>
+              <label class="play-field-label" for="expansion-base-game-search">Choose a base game in your collection</label>
+              <input id="expansion-base-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Search base games" />
+              <div id="expansion-base-game-results" class="expansion-base-game-results" role="listbox" aria-label="Base games in your collection"></div>
+              <button id="cancel-expansion-base-game" class="button-secondary" type="button">Cancel</button>
+            </div>
+            <p id="expansion-base-game-message" class="message error" role="alert" hidden></p>
+          </section>
           <a id="game-detail-bgg" href="#" target="_blank" rel="noreferrer">View on BoardGameGeek</a>
           <button id="record-game-play" class="button-primary game-detail-play-button" type="button">Record a play <span aria-hidden="true">→</span></button>
         </div>

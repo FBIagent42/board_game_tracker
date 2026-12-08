@@ -155,6 +155,19 @@ create table if not exists public.play_expansion (
 );
 create index if not exists play_expansion_user_game_idx
   on public.play_expansion(user_id, expansion_game_id);
+create table if not exists public.user_expansion_base_game (
+  user_id bigint not null references public."user"(user_id) on delete cascade,
+  expansion_game_id bigint not null,
+  base_game_id bigint not null,
+  primary key (user_id, expansion_game_id),
+  check (expansion_game_id <> base_game_id),
+  foreign key (user_id, expansion_game_id)
+    references public.user_collection(user_id, game_id) on delete cascade,
+  foreign key (user_id, base_game_id)
+    references public.user_collection(user_id, game_id) on delete cascade
+);
+create index if not exists user_expansion_base_game_base_idx
+  on public.user_expansion_base_game(user_id, base_game_id);
 alter table public.play_player
   add column if not exists score_breakdown jsonb not null default '{}'::jsonb;
 do $$
@@ -457,23 +470,27 @@ begin
       or expansion.is_expansion is distinct from true
       or (
         not exists (
-          select 1 from public.user_collection as collection
-          where collection.user_id = v_user_id
-            and collection.game_id = expansion.game_id
-            and collection.own is true
+          select 1 from public.user_expansion_base_game as link
+          where link.user_id = v_user_id
+            and link.expansion_game_id = expansion.game_id
+            and link.base_game_id = p_game_id
         )
         and not (
           p_play_id is not null
           and exists (
-            select 1 from public.play_expansion as existing
+            select 1
+            from public.play_expansion as existing
+            join public.play as prior_play
+              on prior_play.user_id = existing.user_id and prior_play.play_id = existing.play_id
             where existing.user_id = v_user_id
               and existing.play_id = p_play_id
               and existing.expansion_game_id = expansion.game_id
+              and prior_play.game_id = p_game_id
           )
         )
       )
   ) then
-    raise exception 'Every selected add-on must be a listed expansion.';
+    raise exception 'Choose expansions linked to this base game.';
   end if;
 
   v_saved_play_id := public.save_play_with_scores(
@@ -487,6 +504,57 @@ begin
   from unnest(coalesce(p_expansion_game_ids, '{}'::bigint[])) as requested(expansion_game_id);
 
   return v_saved_play_id;
+end;
+$$;
+create or replace function public.set_expansion_base_game(
+  p_expansion_game_id bigint,
+  p_base_game_id bigint
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_user_id bigint := public.current_app_user_id();
+begin
+  if v_user_id is null then
+    raise exception 'A signed-in application profile is required.';
+  end if;
+  if not exists (
+    select 1 from public.game
+    where game_id = p_expansion_game_id and is_expansion is true
+  ) then
+    raise exception 'Choose an expansion.';
+  end if;
+  if not exists (
+    select 1 from public.user_collection
+    where user_id = v_user_id and game_id = p_expansion_game_id and own is true
+  ) then
+    raise exception 'The expansion must be in your collection.';
+  end if;
+  if p_base_game_id is null then
+    delete from public.user_expansion_base_game
+    where user_id = v_user_id and expansion_game_id = p_expansion_game_id;
+    return;
+  end if;
+  if not exists (
+    select 1 from public.game
+    where game_id = p_base_game_id and is_expansion is false
+  ) then
+    raise exception 'Choose a base game.';
+  end if;
+  if not exists (
+    select 1 from public.user_collection
+    where user_id = v_user_id and game_id = p_base_game_id and own is true
+  ) then
+    raise exception 'The base game must be in your collection.';
+  end if;
+
+  insert into public.user_expansion_base_game(user_id, expansion_game_id, base_game_id)
+  values (v_user_id, p_expansion_game_id, p_base_game_id)
+  on conflict (user_id, expansion_game_id) do update
+    set base_game_id = excluded.base_game_id;
 end;
 $$;
 create index if not exists game_name_idx on public.game using gin (to_tsvector('simple', name));
@@ -506,6 +574,7 @@ alter table public.user_game_scorecard_default enable row level security;
 alter table public.play enable row level security;
 alter table public.play_player enable row level security;
 alter table public.play_expansion enable row level security;
+alter table public.user_expansion_base_game enable row level security;
 drop policy if exists website_read_games on public.game;
 create policy website_read_games on public.game for select to anon using (true);
 drop policy if exists website_read_users on public."user";
@@ -540,13 +609,22 @@ create policy user_owns_play_expansion_rows on public.play_expansion
   for all to authenticated
   using (user_id = (select public.current_app_user_id()))
   with check (user_id = (select public.current_app_user_id()));
-revoke all on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player, public.play_expansion from anon;
+drop policy if exists user_owns_expansion_base_game_rows on public.user_expansion_base_game;
+create policy user_owns_expansion_base_game_rows on public.user_expansion_base_game
+  for all to authenticated
+  using (user_id = (select public.current_app_user_id()))
+  with check (user_id = (select public.current_app_user_id()));
+revoke all on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player, public.play_expansion, public.user_expansion_base_game from anon;
 grant select, insert, update, delete on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player to authenticated;
 grant select on table public.play_expansion to authenticated;
+grant select on table public.user_expansion_base_game to authenticated;
+revoke insert, update, delete on table public.user_expansion_base_game from authenticated;
 grant update (default_scorecard_id) on public."user" to authenticated;
 revoke all on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) from public, anon, authenticated;
 revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) from public, anon;
 grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
+revoke all on function public.set_expansion_base_game(bigint, bigint) from public, anon;
+grant execute on function public.set_expansion_base_game(bigint, bigint) to authenticated;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;
