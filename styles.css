@@ -375,6 +375,10 @@ footer { min-height: 66px; padding: 16px clamp(22px, 6vw, 88px); display: flex; 
 .stats-ranked-position { color: var(--orange); font-weight: 700; }
 .stats-ranked-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .stats-ranked-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats-expansion-totals { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.stats-expansion-totals div { display: flex; align-items: baseline; gap: 7px; }
+.stats-expansion-totals dt { color: var(--muted); font-size: 10px; }
+.stats-expansion-totals dd { margin: 0; color: var(--ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stats-bar-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 24px; align-items: center; gap: 9px; font-size: 10px; }
 .stats-bar-label { color: var(--muted); }
 .stats-bar-track { height: 9px; overflow: hidden; border-radius: 9px; background: #eceee8; }

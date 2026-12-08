@@ -8,7 +8,7 @@
     <title>Stats - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="stats.js?v=20261208-expansion-stats" defer></script>
+    <script src="stats.js?v=20261208-expansion-stats-layout" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -82,11 +82,15 @@
               <p id="stats-games-empty" class="stats-empty" hidden>No play data for this selection yet.</p>
             </section>
 
-            <section class="stats-panel" aria-labelledby="stats-expansions-heading">
+            <section id="stats-expansions-panel" class="stats-panel" aria-labelledby="stats-expansions-heading">
               <h2 id="stats-expansions-heading">Most played expansions</h2>
               <p class="intro">Includes recorded plays and BGG imported play counts.</p>
               <ol id="stats-expansion-rows" class="stats-ranked-list"></ol>
               <p id="stats-expansions-empty" class="stats-empty" hidden>No expansion play data for this selection yet.</p>
+              <dl class="stats-expansion-totals" aria-label="Expansion totals">
+                <div><dt>Total plays</dt><dd id="stats-expansion-total-plays">0</dd></div>
+                <div><dt>Total used</dt><dd id="stats-expansion-total-used">0</dd></div>
+              </dl>
             </section>
 
             <section class="stats-panel" aria-labelledby="stats-weekdays-heading">

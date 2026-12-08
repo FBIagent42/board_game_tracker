@@ -181,6 +181,12 @@ function renderGameStats(plays, bggPlaysByGameId, gamesById) {
 function renderExpansionStats({ plays, playExpansions, bggPlaysByGameId, expansionBaseGameLinks, gamesById }, selectedGameId) {
   const list = document.querySelector("#stats-expansion-rows");
   const empty = document.querySelector("#stats-expansions-empty");
+  const panel = document.querySelector("#stats-expansions-panel");
+  const totalPlays = document.querySelector("#stats-expansion-total-plays");
+  const totalUsed = document.querySelector("#stats-expansion-total-used");
+  const hasLinkedExpansions = selectedGameId === "overall" || expansionBaseGameLinks.some((link) =>
+    Number(link.base_game_id) === Number(selectedGameId));
+  panel.hidden = !hasLinkedExpansions;
   const scopedPlayIds = new Set(plays.map((play) => Number(play.play_id)));
   const playExpansionRows = playExpansions.filter((item) => scopedPlayIds.has(Number(item.play_id)));
   const counts = new Map();
@@ -214,10 +220,8 @@ function renderExpansionStats({ plays, playExpansions, bggPlaysByGameId, expansi
       list.append(row);
     }
   }
-  return {
-    plays: ordered.reduce((sum, expansion) => sum + expansion.count, 0),
-    unique: ordered.length,
-  };
+  totalPlays.textContent = String(ordered.reduce((sum, expansion) => sum + expansion.count, 0));
+  totalUsed.textContent = String(ordered.length);
 }
 
 function renderWeekdayStats(completedPlays) {
@@ -290,7 +294,7 @@ function renderStats({ plays, players, resultsByPlayId, scorecardsById, gamesByI
     : players.filter((player) => completedPlays.some((play) =>
       (resultsByPlayId.get(Number(play.play_id)) || []).some((result) => Number(result.player_id) === Number(player.player_id))));
   const overview = document.querySelector("#stats-overview-cards");
-  const expansionStats = renderExpansionStats({
+  renderExpansionStats({
     plays: scopedPlays,
     playExpansions,
     bggPlaysByGameId,
@@ -299,13 +303,10 @@ function renderStats({ plays, players, resultsByPlayId, scorecardsById, gamesByI
   }, selectedGameId);
   overview.replaceChildren(
     metricCard("Plays", scopedPlays.length + importedPlayCount, "Total play count for this selection"),
-    metricCard("Completed plays", completedPlays.length, "Used for averages and rankings"),
     metricCard("In progress", inProgressPlays, "Saved plays with scores to finish"),
     metricCard("Games with plays", activeGameIds.size, "Different games with a play count"),
     metricCard("Average players", numberText(average(playerCounts)), "Players per completed play"),
     metricCard("Average total score", numberText(average(completedScores)), "Across completed player results"),
-    metricCard("Expansion plays", expansionStats.plays, "Recorded and BGG imported expansion plays"),
-    metricCard("Expansions used", expansionStats.unique, "Different expansions played"),
   );
   renderPlayerStats(playersForScope, completedPlays, resultsByPlayId);
   renderGameStats(scopedPlays, scopedBggPlays, gamesById);
