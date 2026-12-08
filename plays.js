@@ -578,17 +578,19 @@ function drawFateWheel() {
     const labelRadius = radius * 0.64;
     const x = Math.cos(middle) * labelRadius;
     const y = Math.sin(middle) * labelRadius;
-    const tangent = middle + Math.PI / 2;
-    const readableTangent = tangent > Math.PI / 2 && tangent < Math.PI * 1.5 ? tangent + Math.PI : tangent;
-    const availableWidth = Math.max(20, Math.min(150, 2 * labelRadius * Math.sin(slice / 2) * 0.9));
-    const fontSize = Math.max(7, Math.min(14, 260 / Math.max(18, games.length)));
+    const normalizedAngle = ((middle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const readableRadial = normalizedAngle > Math.PI / 2 && normalizedAngle < Math.PI * 1.5
+      ? middle + Math.PI
+      : middle;
+    const availableWidth = radius * 0.58;
+    const fontSize = Math.max(8, Math.min(15, 300 / Math.max(20, games.length)));
     const maxCharacters = Math.max(3, Math.floor(availableWidth / (fontSize * 0.57)));
     const label = game.name.length > maxCharacters
       ? `${game.name.slice(0, Math.max(2, maxCharacters - 1))}…`
       : game.name;
     context.save();
     context.translate(x, y);
-    context.rotate(readableTangent);
+    context.rotate(readableRadial);
     context.fillStyle = "#fffdf5";
     context.font = `600 ${fontSize}px Arial, sans-serif`;
     context.textAlign = "center";
