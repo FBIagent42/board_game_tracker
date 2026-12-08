@@ -28,6 +28,11 @@ let selectedGameDefaultGame = null;
 let pendingPlayers = [];
 let nextPendingPlayerId = -1;
 let selectedExpansions = [];
+let fateWheelGames = [];
+let fateWheelSelectedGame = null;
+let fateWheelRotation = 0;
+let fateWheelSpinTimer;
+let fateWheelIsSpinning = false;
 
 const GAME_PRESET_OPTION = "game-preset";
 const GAME_PRESET_TEMPLATE = {
@@ -531,6 +536,131 @@ function choosePlayGame(game) {
   document.querySelector("#play-form-error").hidden = true;
 }
 
+function drawFateWheel() {
+  const canvas = document.querySelector("#fate-wheel-canvas");
+  const context = canvas.getContext("2d");
+  const center = canvas.width / 2;
+  const radius = center - 12;
+  const games = fateWheelGames;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.save();
+  context.translate(center, center);
+  if (!games.length) {
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.fillStyle = "#e9e8df";
+    context.fill();
+    context.fillStyle = "#4f6154";
+    context.font = "600 24px Georgia, serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("No base games yet", 0, 0, radius * 1.5);
+    context.restore();
+    return;
+  }
+
+  const palette = ["#355d49", "#d98a48", "#76927b", "#b75c49", "#496b83", "#c4a75b", "#647b58", "#ad755d"];
+  const slice = (Math.PI * 2) / games.length;
+  games.forEach((game, index) => {
+    const start = -Math.PI / 2 + index * slice;
+    const end = start + slice;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.arc(0, 0, radius, start, end);
+    context.closePath();
+    context.fillStyle = palette[index % palette.length];
+    context.fill();
+    context.strokeStyle = "rgba(255,255,255,.88)";
+    context.lineWidth = games.length > 80 ? 1 : 2;
+    context.stroke();
+
+    const middle = start + slice / 2;
+    const labelRadius = radius * 0.64;
+    const x = Math.cos(middle) * labelRadius;
+    const y = Math.sin(middle) * labelRadius;
+    const tangent = middle + Math.PI / 2;
+    const readableTangent = tangent > Math.PI / 2 && tangent < Math.PI * 1.5 ? tangent + Math.PI : tangent;
+    const availableWidth = Math.max(20, Math.min(150, 2 * labelRadius * Math.sin(slice / 2) * 0.9));
+    const fontSize = Math.max(7, Math.min(14, 260 / Math.max(18, games.length)));
+    const maxCharacters = Math.max(3, Math.floor(availableWidth / (fontSize * 0.57)));
+    const label = game.name.length > maxCharacters
+      ? `${game.name.slice(0, Math.max(2, maxCharacters - 1))}…`
+      : game.name;
+    context.save();
+    context.translate(x, y);
+    context.rotate(readableTangent);
+    context.fillStyle = "#fffdf5";
+    context.font = `600 ${fontSize}px Arial, sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.shadowColor = "rgba(0,0,0,.2)";
+    context.shadowBlur = 2;
+    context.fillText(label, 0, 0, availableWidth);
+    context.restore();
+  });
+  context.beginPath();
+  context.arc(0, 0, 31, 0, Math.PI * 2);
+  context.fillStyle = "#f8f5ec";
+  context.fill();
+  context.strokeStyle = "rgba(35,52,40,.28)";
+  context.lineWidth = 2;
+  context.stroke();
+  context.restore();
+}
+
+function resetFateWheel() {
+  clearTimeout(fateWheelSpinTimer);
+  fateWheelIsSpinning = false;
+  fateWheelSelectedGame = null;
+  const spinButton = document.querySelector("#spin-fate-wheel");
+  spinButton.disabled = false;
+  spinButton.style.transition = "none";
+  spinButton.style.transform = "rotate(0deg)";
+  fateWheelRotation = 0;
+  document.querySelector("#fate-wheel-choice-actions").hidden = true;
+}
+
+function openFateWheel() {
+  const dialog = document.querySelector("#fate-wheel-dialog");
+  const spinButton = document.querySelector("#spin-fate-wheel");
+  fateWheelGames = [...baseCollectionGameOptions];
+  resetFateWheel();
+  drawFateWheel();
+  spinButton.disabled = fateWheelGames.length === 0;
+  document.querySelector("#fate-wheel-result").textContent = fateWheelGames.length
+    ? `${fateWheelGames.length} base ${fateWheelGames.length === 1 ? "game" : "games"} on the wheel. Click to spin.`
+    : "Your collection does not have any base games yet.";
+  dialog.showModal();
+}
+
+function spinFateWheel() {
+  if (fateWheelIsSpinning || !fateWheelGames.length) return;
+  const spinButton = document.querySelector("#spin-fate-wheel");
+  const actions = document.querySelector("#fate-wheel-choice-actions");
+  const result = document.querySelector("#fate-wheel-result");
+  const chosenIndex = Math.floor(Math.random() * fateWheelGames.length);
+  const slice = (Math.PI * 2) / fateWheelGames.length;
+  const currentRadians = fateWheelRotation * Math.PI / 180;
+  const alignment = ((-(chosenIndex + 0.5) * slice - currentRadians) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  const spins = 6 + Math.floor(Math.random() * 4);
+  const targetRotation = fateWheelRotation + (spins * Math.PI * 2 + alignment) * 180 / Math.PI;
+  fateWheelIsSpinning = true;
+  fateWheelSelectedGame = null;
+  spinButton.disabled = true;
+  actions.hidden = true;
+  result.textContent = "Spinning…";
+  spinButton.style.transition = "transform 5.2s cubic-bezier(.12,.72,.12,1)";
+  spinButton.style.transform = `rotate(${targetRotation}deg)`;
+  fateWheelRotation = targetRotation;
+  fateWheelSpinTimer = setTimeout(() => {
+    fateWheelIsSpinning = false;
+    fateWheelSelectedGame = fateWheelGames[chosenIndex];
+    result.textContent = `Fate picked ${fateWheelSelectedGame.name}. Use it for this play?`;
+    actions.hidden = false;
+    spinButton.disabled = true;
+  }, 5300);
+}
+
 function collectDraftScores() {
   for (const input of document.querySelectorAll("[data-score-player][data-score-row]")) {
     const playerId = input.dataset.scorePlayer;
@@ -659,6 +789,7 @@ async function openPlayEditor(play = null) {
   scoreValues = {};
   document.querySelector("#play-scorecard-table-wrap").replaceChildren();
   editingPlayId = play ? Number(play.play_id) : null;
+  document.querySelector("#open-fate-wheel").hidden = Boolean(play);
   editingPlayedAt = play?.played_at || null;
   pendingPlayers = [];
   if (play) {
@@ -1185,6 +1316,24 @@ document.querySelector("#play-game-results").addEventListener("click", (event) =
   const game = playGameSearchCache.find((item) => Number(item.game_id) === Number(button.dataset.selectPlayGame));
   if (game) choosePlayGame(game);
 });
+document.querySelector("#open-fate-wheel").addEventListener("click", openFateWheel);
+document.querySelector("#spin-fate-wheel").addEventListener("click", spinFateWheel);
+document.querySelector("#close-fate-wheel").addEventListener("click", () => {
+  document.querySelector("#fate-wheel-dialog").close();
+});
+document.querySelector("#reject-fate-game").addEventListener("click", () => {
+  fateWheelSelectedGame = null;
+  document.querySelector("#fate-wheel-choice-actions").hidden = true;
+  document.querySelector("#spin-fate-wheel").disabled = false;
+  document.querySelector("#fate-wheel-result").textContent = "No game selected. Click the wheel to spin again.";
+});
+document.querySelector("#accept-fate-game").addEventListener("click", () => {
+  const game = fateWheelSelectedGame;
+  if (!game) return;
+  document.querySelector("#fate-wheel-dialog").close();
+  choosePlayGame(game);
+});
+document.querySelector("#fate-wheel-dialog").addEventListener("close", resetFateWheel);
 document.querySelector("#play-expansion-options").addEventListener("change", (event) => {
   const checkbox = event.target.closest('input[type="checkbox"]');
   if (!checkbox) return;

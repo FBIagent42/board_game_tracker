@@ -8,7 +8,7 @@
     <title>Plays - Game Shelf</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="site-nav.js" defer></script>
-    <script src="plays.js?v=20261208-expansion-checkbox-picker" defer></script>
+    <script src="plays.js?v=20261208-fate-wheel" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -71,7 +71,10 @@
                 <section class="play-setup-section" aria-labelledby="play-game-heading">
                   <h3 id="play-game-heading">1. Choose a game</h3>
                   <label class="play-field-label" for="play-game-search">Search base games in your collection</label>
-                  <input id="play-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Type a base game name" />
+                  <div class="play-game-search-row">
+                    <input id="play-game-search" class="play-text-input" type="search" autocomplete="off" placeholder="Type a base game name" />
+                    <button id="open-fate-wheel" class="button-secondary fate-wheel-open-button" type="button"><span aria-hidden="true">✦</span> Let fate decide</button>
+                  </div>
                   <div id="play-game-results" class="play-game-results" role="listbox" aria-label="Game search results"></div>
                   <p id="play-selected-game" class="play-selection-summary" hidden></p>
                   <div id="play-expansion-picker" class="play-expansion-picker" hidden>
@@ -186,6 +189,23 @@
         <button id="cancel-game-default-dialog" class="button-secondary" type="button">Cancel</button>
         <button id="clear-game-default-in-dialog" class="button-secondary" type="button" hidden>Clear game default</button>
         <button id="save-game-default-in-dialog" class="button-primary" type="button" disabled>Set as game default</button>
+      </div>
+    </dialog>
+
+    <dialog id="fate-wheel-dialog" class="fate-wheel-dialog" aria-labelledby="fate-wheel-title">
+      <button id="close-fate-wheel" class="game-default-dialog-close" type="button" aria-label="Close wheel">&times;</button>
+      <h2 id="fate-wheel-title">Let fate decide</h2>
+      <p id="fate-wheel-instructions" class="intro">Click the wheel to pick a base game from your collection.</p>
+      <div class="fate-wheel-stage">
+        <span class="fate-wheel-pointer" aria-hidden="true"></span>
+        <button id="spin-fate-wheel" class="fate-wheel-spin" type="button" aria-label="Spin the game wheel">
+          <canvas id="fate-wheel-canvas" width="600" height="600" aria-hidden="true"></canvas>
+        </button>
+      </div>
+      <p id="fate-wheel-result" class="fate-wheel-result" role="status" aria-live="polite">Your next game awaits.</p>
+      <div id="fate-wheel-choice-actions" class="fate-wheel-choice-actions" hidden>
+        <button id="accept-fate-game" class="button-primary" type="button">Yes, use this game</button>
+        <button id="reject-fate-game" class="button-secondary" type="button">No, choose again</button>
       </div>
     </dialog>
 
