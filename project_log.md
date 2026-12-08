@@ -17,5 +17,6 @@
 | 12/06/2026 | Added basic play recording  | 1.5   |
 | 12/07/2026 | Fixed play recording  | 1.0   |
 | 12/07/2026 | Added a way to delete plays  | 0.5   |
-| **Total** |                           | **[20.5](#SUM(C1:C16))** |
+| 12/07/2026 | Added Stats page and expansion checker  | 1.5   |
+| **Total** |                           | **[22.5](#SUM(C1:C18))** |
 
