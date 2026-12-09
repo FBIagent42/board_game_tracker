@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#f4f3ef" />
     <meta name="description" content="Explore your personal board game play statistics." />
     <title>Stats - Game Shelf</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=20261209-profile-settings" />
     <script src="site-nav.js" defer></script>
-    <script src="stats.js?v=20261208-expansion-stats-layout" defer></script>
+    <script src="stats.js?v=20261209-profile-settings" defer></script>
+    <script src="profile-settings.js?v=20261209-profile-settings" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -20,7 +21,7 @@
       </div>
       <nav class="site-nav" aria-label="Main navigation"></nav>
       <span class="header-note">Your games, game nights, and scores</span>
-      <button id="stats-sign-out" class="button-secondary header-sign-out" type="button">Sign out</button>
+      <div id="profile-menu" class="profile-menu"></div>
     </header>
 
     <button id="site-sidebar-backdrop" class="site-sidebar-backdrop" type="button" aria-label="Close navigation menu" hidden></button>

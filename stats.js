@@ -44,6 +44,8 @@ async function loadConfig() {
     config.SUPABASE_ANON_KEY,
     { auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true } },
   );
+  window.gameShelfSupabase = supabaseClient;
+  window.dispatchEvent(new CustomEvent("gameshelf:supabase-ready", { detail: supabaseClient }));
 }
 
 function playIsComplete(play, resultsByPlayId, scorecardsById) {
@@ -390,21 +392,6 @@ async function loadStats() {
   };
   renderStats(loadedStats, document.querySelector("#stats-game-filter").value);
 }
-
-document.querySelector("#stats-sign-out").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  button.textContent = "Signing out...";
-  const { error } = await supabaseClient.auth.signOut({ scope: "local" });
-  if (error) {
-    button.disabled = false;
-    button.textContent = "Sign out";
-    errorMessage.textContent = error.message || "Could not sign out.";
-    errorMessage.hidden = false;
-  } else {
-    window.location.replace("index.html");
-  }
-});
 
 (async function initializeStatsPage() {
   try {
