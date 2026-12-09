@@ -8,7 +8,7 @@ Game Shelf is a web app for managing a board game collection, recording plays, a
 
 ### Current database schema
 
-![Current Game Shelf Supabase schema](docs/pics/supabase-schema-znbjgksxbruwpwlrcvqk.png)
+![Current Game Shelf Supabase schema](pics/supabase-schema.png)
 
 ### System design and data flow
 
