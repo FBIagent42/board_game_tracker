@@ -12,7 +12,7 @@ The catalog grows as people use it: when a search or collection import finds a g
 
 The schema connects the shared game catalog to each user's collection and play records. It includes player rosters, reusable scorecard templates, per-game scorecard defaults, play results, linked expansions, and account profiles.
 
-![Current Game Shelf Supabase schema](docs/pics/supabase-schema-znbjgksxbruwpwlrcvqk.png)
+![Current Game Shelf Supabase schema](docs/pics/docs/pics/supabase-schema.png)
 
 ## System design
 
