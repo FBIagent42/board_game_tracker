@@ -50,9 +50,9 @@ No demo video or GIF is currently included in the repository. A useful walkthrou
 
 - **Designing a relational model for shared and private data:** The game catalog is shared, while collections, players, scorecards, and plays belong to individual accounts. Composite keys, foreign keys, and row-level security help maintain those relationships and protect user data.
 - **Working with an external API that can be delayed or rate-limited:** BGG collection requests may be queued, so the app handles queued and transient responses, spaces game-detail requests, and stores details in Supabase for later searches.
-- **Keeping imported data and user activity consistent:** A collection's play count combines BGG-imported plays with recorded play rows. Database triggers keep the total synchronized when a play is saved, edited, or deleted.
-- **Building features around incomplete data:** The catalog can start with a BGG ID and name, then fill in images, player counts, classifications, and other available details when people request games.
-- **Separating application access from account security:** Supabase Auth manages passwords and sessions, while database row-level security scopes private records to the signed-in user.
+- **Building features around incomplete data:** The catalog can start with a BGG ID and name, then fill in images, player counts, classifications, and other available details when people request games. I learned how to think around rate limitations and data size limits.
+- **GitHub Actions** I extended my skills of GitHub actions to automate scripts such as daily emails and rank updating.
+- **The limitations of AI Agents** I learned more of the limitations that AI has and the guidance it needs from a human mind.
 
 ## Does the project integrate with AI?
 
@@ -60,11 +60,11 @@ The running application does not use AI. Its game enrichment comes from BGG's AP
 
 ## How did you use AI to build the project?
 
-I used ChatGPT/Codex as a development assistant to reason through the database schema and row-level security, write and update HTML, CSS, JavaScript, SQL, Edge Functions, and GitHub Actions, and investigate implementation issues. I reviewed and adjusted the generated code against the app's actual schema and behavior. AI helped build the product but is not part of the deployed user experience.
+I used Codex to help me in the development process where my current programming knowledge lacked. It helped with web implementation with HTML and JS files as well as specific Supabase migration code. I reviewed and adjusted the generated code against the app's actual schema and behavior. 
 
 ## Why this project is interesting to me
 
-
+This was a super interesting project for me because I love board games. I currently have a board game app that I use to track my collection and times playing, but there are features I wish it had and ones I wish were implemented differently. This project gave me the opportunity to build I product that I would use in my daily life with the opportunity to scale to other users.
 
 ## Reliability, scaling, and security
 
