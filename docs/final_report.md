@@ -1,0 +1,91 @@
+# Final Project Report: Game Shelf
+
+## Project summary
+
+Game Shelf is a web app for managing a board game collection, recording plays, and reviewing game and player statistics. It combines a shared, on-demand BGG game catalog with each user's collection, player roster, scorecards, and play history.
+
+## Diagrams
+
+### Current database schema
+
+![Current Game Shelf Supabase schema](docs/pics/supabase-schema-znbjgksxbruwpwlrcvqk.png)
+
+### System design and data flow
+
+```mermaid
+flowchart LR
+    Player([Player])
+    Pages[GitHub Pages website]
+
+    subgraph Supabase
+        Auth[Supabase Auth]
+        DB[(Game catalog, collections, plays, scorecards)]
+        Storage[Profile pictures]
+        Edge[Edge Functions]
+    end
+
+    BGG[BGG API and rank dump]
+    Actions[GitHub Actions]
+    Gmail[Gmail SMTP]
+
+    Player --> Pages
+    Pages <--> Auth
+    Pages <--> DB
+    Pages <--> Storage
+    Pages --> Edge
+    Edge <--> DB
+    Edge <--> BGG
+    Actions <--> BGG
+    Actions <--> DB
+    Actions --> Gmail
+```
+
+## Demo video or GIF
+
+No demo video or GIF is currently included in the repository. A useful walkthrough would show signing in, searching for and adding a game, recording a play with a scorecard, and viewing the Stats page. Add a recording here when available:
+
+<!-- Replace this note with an embedded GIF or link to the demo video. -->
+
+## What did you learn?
+
+- **Designing a relational model for shared and private data:** The game catalog is shared, while collections, players, scorecards, and plays belong to individual accounts. Composite keys, foreign keys, and row-level security help maintain those relationships and protect user data.
+- **Working with an external API that can be delayed or rate-limited:** BGG collection requests may be queued, so the app handles queued and transient responses, spaces game-detail requests, and stores details in Supabase for later searches.
+- **Keeping imported data and user activity consistent:** A collection's play count combines BGG-imported plays with recorded play rows. Database triggers keep the total synchronized when a play is saved, edited, or deleted.
+- **Building features around incomplete data:** The catalog can start with a BGG ID and name, then fill in images, player counts, classifications, and other available details when people request games.
+- **Separating application access from account security:** Supabase Auth manages passwords and sessions, while database row-level security scopes private records to the signed-in user.
+
+## Does the project integrate with AI?
+
+The running application does not use AI. Its game enrichment comes from BGG's API, and its search filters, random game selection, score totals, and statistics use regular database queries and application logic.
+
+## How did you use AI to build the project?
+
+I used ChatGPT/Codex as a development assistant to reason through the database schema and row-level security, write and update HTML, CSS, JavaScript, SQL, Edge Functions, and GitHub Actions, and investigate implementation issues. I reviewed and adjusted the generated code against the app's actual schema and behavior. AI helped build the product but is not part of the deployed user experience.
+
+## Why this project is interesting to me
+
+
+
+## Reliability, scaling, and security
+
+### Failover strategy
+
+The app retries BGG requests that are queued or return common transient error statuses. When a collection import succeeds but game enrichment fails, the collection is still imported and the response includes an enrichment warning. Catalog details already stored in Supabase remain available while BGG is unavailable.
+
+Application-level failover is limited to retries and manual reruns of GitHub Actions. The project does not currently configure a second database provider or cross-region failover, and this report does not assume a separate backup or disaster-recovery plan.
+
+### Scaling and performance
+
+The static website is served by GitHub Pages, while Supabase provides the managed database, authentication, and storage. Game details are fetched on demand instead of scraping every game's full metadata up front. The enrichment function requests at most 20 games from BGG per API call, checks completeness before fetching, and applies a 30-day cooldown to previously checked games. Imports and rank updates are sent in batches.
+
+The database has indexes for common lookups such as game names, ranks, plays by game and date, and game classifications. The project has not been load-tested. Random catalog selection currently uses a database query ordered by `random()`, which may need optimization as the catalog or traffic grows.
+
+### Authentication
+
+Supabase Auth handles password verification, password storage, and session tokens; the app does not store plaintext passwords. Users enter a username, which a server-side Edge Function resolves to the account email before asking Supabase Auth to verify the password. Row-level security uses the signed-in Auth identity to limit collection, player, play, and scorecard access to the correct application user. The browser uses only the public Supabase key.
+
+### Concurrency and BGG rate limiting
+
+BGG detail requests share a database-backed request gate. Each enrichment invocation reserves a slot at least five seconds after the previous slot, so simultaneous searches are serialized across users. The function checks Supabase again after waiting in case another request already enriched the same game. If its place in the queue would exceed the function's wait window, it returns a retry response with a `Retry-After` value.
+
+GitHub Actions workflows use concurrency groups to avoid overlapping runs of the same rank sync, catalog refresh, or email job.

@@ -1,6 +1,6 @@
 # Weekly Project Progress
 
-Progress summarized from the project commit history and work recorded in the project chat through **December 8, 2026**.
+Progress summarized from the project commit history and work recorded in the project chat through **December 9, 2026**.
 
 ## November 16–22, 2026 — Project design and setup
 
@@ -34,4 +34,13 @@ Progress summarized from the project commit history and work recorded in the pro
 - Added per-user expansion-to-base-game links managed from base-game collection details. One expansion can link to multiple base games; applied the Supabase migration while preserving existing links.
 - Added the **Let fate decide** wheel to play setup. It spins through the user's base games and lets them accept the selected game or decline and spin again.
 - Refined play and statistics page interfaces and fixed issues found during use.
+
+## December 9, 2026 - Catalog refresh and repository cleanup
+
+- Confirmed BGG provides categories, mechanics, and families, but no separate board-game theme field; removed the unused `theme` and `game_theme` tables from Supabase.
+- Consolidated the Supabase setup into `supabase/schema.sql`, including Auth profile setup, row-level security, profile-picture storage, play and scorecard features, expansion links, and catalog functions; removed the separate migration files.
+- Added a manual-only GitHub Actions workflow to refresh the full BGG game ID/name catalog and ranks from BGG's CSV dump. Existing game metadata is preserved, and missing catalog entries can be enriched by the app later.
+- Updated the rank-sync job to use the BGG application token and moved scheduled automation into `automation/`.
+- Removed unused local CSVs and one-off import, scraping, deduplication, and migration-runner scripts. Organized project history and the ERD under `docs/`.
+- Moved the four app pages, browser assets, and public Supabase config into `site/`; added a root redirect so GitHub Pages continues to open the app at its existing URL.
 
