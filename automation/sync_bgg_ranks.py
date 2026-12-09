@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
 import json
@@ -16,7 +17,6 @@ from urllib.parse import urljoin
 import requests
 
 
-BGG_LOGIN_URL = "https://boardgamegeek.com/login/api/v1"
 BGG_DUMP_PAGE = "https://boardgamegeek.com/data_dumps/bg_ranks"
 SUPABASE_TIMEOUT_SECONDS = 90
 SYNC_BATCH_SIZE = 1_000
@@ -81,32 +81,6 @@ def get_latest_dump_url(session: requests.Session) -> str:
     raise RuntimeError("No downloadable BGG rank dump link was found. Check the BGG login secrets or dump page format.")
 
 
-def login_to_bgg(session: requests.Session, username: str, password: str) -> None:
-    response = session.post(
-        BGG_LOGIN_URL,
-        json={"credentials": {"username": username, "password": password}},
-        headers={
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "Origin": "https://boardgamegeek.com",
-            "Referer": "https://boardgamegeek.com/login",
-            "User-Agent": "GameShelfRankSync/1.0",
-        },
-        timeout=45,
-    )
-    if not 200 <= response.status_code < 300:
-        if response.status_code == 403:
-            raise RuntimeError(
-                "BGG denied the automated login request (HTTP 403). This may be an anti-abuse block on the runner, "
-                "not an incorrect password. Confirm the BGG secrets, then try again."
-            )
-        if response.status_code in (400, 401):
-            raise RuntimeError(
-                f"BGG login rejected the credentials (HTTP {response.status_code}). Check BGG_USERNAME and BGG_PASSWORD."
-            )
-        raise RuntimeError(f"BGG login failed with HTTP {response.status_code}.")
-
-
 def download_csv(session: requests.Session, dump_url: str) -> tuple[str, bytes]:
     response = session.get(dump_url, timeout=120)
     if response.status_code != 200:
@@ -122,28 +96,37 @@ def download_csv(session: requests.Session, dump_url: str) -> tuple[str, bytes]:
         raise RuntimeError("BGG returned a response that was not a valid ZIP dump.") from error
 
 
-def parse_rank_rows(csv_bytes: bytes) -> list[dict[str, int]]:
+def parse_rank_rows(csv_bytes: bytes) -> list[dict[str, int | str | None]]:
     text = csv_bytes.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames or not {"id", "rank"}.issubset({name.strip().lower() for name in reader.fieldnames}):
-        raise RuntimeError("The downloaded CSV does not contain the expected id and rank columns.")
+    if not reader.fieldnames or not {"id", "name", "rank"}.issubset({name.strip().lower() for name in reader.fieldnames}):
+        raise RuntimeError("The downloaded CSV does not contain the expected id, name, and rank columns.")
     headers = {name.strip().lower(): name for name in reader.fieldnames}
-    rows: list[dict[str, int]] = []
+    rows: list[dict[str, int | str | None]] = []
     for row in reader:
         try:
             game_id = int(row[headers["id"]])
+            name = (row[headers["name"]] or "").strip()
             rank_text = (row[headers["rank"]] or "").strip()
-            rank = int(rank_text) if rank_text else None
         except (TypeError, ValueError):
             continue
-        if game_id > 0 and rank is not None and rank >= 0:
-            rows.append({"game_id": game_id, "bgg_rank": rank})
+        try:
+            rank = int(rank_text) if rank_text else None
+        except ValueError:
+            rank = None
+        if game_id > 0 and name and (rank is None or rank >= 0):
+            rows.append({"game_id": game_id, "name": name, "bgg_rank": rank})
     if len(rows) < 10_000:
-        raise RuntimeError(f"Only {len(rows)} valid rank rows were parsed; refusing to sync an incomplete dump.")
+        raise RuntimeError(f"Only {len(rows)} valid game rows were parsed; refusing to sync an incomplete dump.")
     return rows
 
 
-def sync_to_supabase(rows: list[dict[str, int]], supabase_url: str, service_key: str) -> int:
+def sync_to_supabase(
+    rows: list[dict[str, int | str | None]],
+    supabase_url: str,
+    service_key: str,
+    refresh_catalog: bool = False,
+) -> int:
     endpoint = f"{supabase_url.rstrip('/')}/rest/v1/rpc/sync_bgg_ranks"
     headers = {
         "apikey": service_key,
@@ -156,7 +139,10 @@ def sync_to_supabase(rows: list[dict[str, int]], supabase_url: str, service_key:
             response = session.post(
                 endpoint,
                 headers=headers,
-                json={"p_rows": rows[offset : offset + SYNC_BATCH_SIZE]},
+                json={
+                    "p_rows": rows[offset : offset + SYNC_BATCH_SIZE],
+                    "p_refresh_catalog": refresh_catalog,
+                },
                 timeout=SUPABASE_TIMEOUT_SECONDS,
             )
             if response.status_code != 200:
@@ -169,21 +155,30 @@ def sync_to_supabase(rows: list[dict[str, int]], supabase_url: str, service_key:
     return updated_total
 
 
-def main() -> int:
-    username = required_env("BGG_USERNAME")
-    password = required_env("BGG_PASSWORD")
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Sync BGG ranks or refresh the full game ID/name catalog.")
+    parser.add_argument(
+        "--refresh-catalog",
+        action="store_true",
+        help="Upsert every game ID, name, and rank from the BGG dump, preserving other game metadata.",
+    )
+    args = parser.parse_args(argv)
+    bgg_key = required_env("BGG_KEY")
     supabase_url = required_env("SUPABASE_URL")
     service_key = required_env("SUPABASE_SERVICE_ROLE_KEY")
 
     with requests.Session() as bgg_session:
-        bgg_session.headers.update({"User-Agent": "GameShelfRankSync/1.0"})
-        login_to_bgg(bgg_session, username, password)
+        bgg_session.headers.update({
+            "User-Agent": "GameShelfRankSync/1.0",
+            "Authorization": f"Bearer {bgg_key}",
+        })
         dump_url = get_latest_dump_url(bgg_session)
         member, csv_bytes = download_csv(bgg_session, dump_url)
 
     rows = parse_rank_rows(csv_bytes)
-    updated_total = sync_to_supabase(rows, supabase_url, service_key)
-    print(f"Synced {updated_total:,} game ranks from {member} ({len(rows):,} source rows).")
+    updated_total = sync_to_supabase(rows, supabase_url, service_key, refresh_catalog=args.refresh_catalog)
+    operation = "catalog rows" if args.refresh_catalog else "game ranks"
+    print(f"Synced {updated_total:,} {operation} from {member} ({len(rows):,} source rows).")
     return 0
 
 
@@ -191,8 +186,8 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except requests.RequestException as error:
-        print(f"BGG rank sync failed during an HTTP request ({type(error).__name__}).", file=sys.stderr)
+        print(f"BGG data sync failed during an HTTP request ({type(error).__name__}).", file=sys.stderr)
         raise SystemExit(1)
     except RuntimeError as error:
-        print(f"BGG rank sync failed: {error}", file=sys.stderr)
+        print(f"BGG data sync failed: {error}", file=sys.stderr)
         raise SystemExit(1)

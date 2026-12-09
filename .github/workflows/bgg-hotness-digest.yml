@@ -26,10 +26,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: python -m pip install --disable-pip-version-check -r requirements-bgg-hotness.txt
+        run: python -m pip install --disable-pip-version-check -r automation/requirements-bgg-hotness.txt
 
       - name: Send daily digest
-        run: python scripts/send_bgg_hotness_digest.py
+        run: python automation/send_bgg_hotness_digest.py
         env:
           BGG_KEY: ${{ secrets.BGG_KEY }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}

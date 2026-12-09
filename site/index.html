@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f3ef" />
+    <meta name="description" content="Sign in to your board game collection and play history." />
+    <title>Sign in - Game Shelf</title>
+    <link rel="stylesheet" href="assets/css/styles.css" />
+    <script src="assets/js/site-nav.js" defer></script>
+    <script src="assets/js/auth.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-brand-group">
+        <button id="site-menu-toggle" class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-sidebar" aria-label="Open navigation menu">
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <a class="brand" href="collection.html" aria-label="Game Shelf collection">
+          <span class="brand-mark" aria-hidden="true">GS</span>
+          <span>Game Shelf</span>
+        </a>
+      </div>
+      <nav class="site-nav" aria-label="Main navigation"></nav>
+      <span class="header-note">Your games, game nights, and scores</span>
+    </header>
+
+    <button id="site-sidebar-backdrop" class="site-sidebar-backdrop" type="button" aria-label="Close navigation menu" hidden></button>
+    <aside id="site-sidebar" class="site-sidebar" aria-label="Site navigation" hidden>
+      <div class="site-sidebar-heading">
+        <div><p class="eyebrow">Game Shelf</p><h2>Navigate</h2></div>
+        <button id="site-menu-close" class="sidebar-close" type="button" aria-label="Close navigation menu">&times;</button>
+      </div>
+    </aside>
+
+    <main>
+      <section id="login-view" class="login-view" aria-labelledby="welcome-title" hidden>
+        <div class="login-copy">
+          <p class="eyebrow">A home for game night</p>
+          <h1 id="welcome-title">Find your next<br />favorite from the shelf.</h1>
+          <p class="intro">Sign in to manage your collection, or create an account to get started.</p>
+        </div>
+        <form id="login-form" class="login-card">
+          <h2>Welcome back</h2>
+          <p class="auth-card-copy">Sign in to see and manage your collection.</p>
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" autocomplete="username" required placeholder="Your username" />
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="Your password" />
+          <button id="login-button" type="submit">Sign in <span aria-hidden="true">&rarr;</span></button>
+          <p class="form-note">Use your Game Shelf username and password.</p>
+          <p id="login-error" class="message error" role="alert" hidden></p>
+          <div class="signup-prompt">
+            <p>New to Game Shelf?</p>
+            <button id="open-signup" class="text-button" type="button">Create an account</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="signup-view" class="login-view signup-view" aria-labelledby="signup-title" hidden>
+        <div class="login-copy">
+          <p class="eyebrow">Start your library</p>
+          <h1 id="signup-title">Make room<br />for game night.</h1>
+          <p class="intro">Create an account to build your collection and keep track of your games.</p>
+        </div>
+        <form id="signup-form" class="login-card">
+          <button id="back-to-signin" class="back-button auth-back" type="button"><span aria-hidden="true">&larr;</span> Back to sign in</button>
+          <h2>Create your account</h2>
+          <p class="auth-card-copy">Choose a username, email, and password.</p>
+          <label for="signup-username">Username</label>
+          <input id="signup-username" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]{3,32}" required placeholder="3-32 letters, numbers, . _ or -" />
+          <p id="username-status" class="field-status" aria-live="polite"></p>
+          <label for="signup-email">Email</label>
+          <input id="signup-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" />
+          <label for="signup-password">Password</label>
+          <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters" />
+          <button id="signup-button" type="submit">Create account <span aria-hidden="true">&rarr;</span></button>
+          <p class="form-note">Each account needs its own email. Choose a password you don&rsquo;t use elsewhere.</p>
+          <p id="signup-error" class="message error" role="alert" hidden></p>
+        </form>
+      </section>
+    </main>
+
+    <footer><span>Game Shelf</span><span>Game reference data: <a href="https://boardgamegeek.com/" target="_blank" rel="noreferrer">BoardGameGeek</a></span></footer>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  </body>
+</html>

@@ -1,4 +1,6 @@
 ﻿create table if not exists public.game (
+-- Complete Game Shelf schema for a new Supabase project.
+-- Supabase supplies the auth and storage schemas, roles, and built-in functions.
   game_id bigint primary key,
   is_expansion boolean,
   bgg_last_checked_at timestamptz,
@@ -68,14 +70,6 @@ create table if not exists public.game_subcategory (
   subcategory_name text not null references public.subcategory(name) on delete cascade,
   primary key (game_id, subcategory_name)
 );
-create table if not exists public.theme (
-  name text primary key
-);
-create table if not exists public.game_theme (
-  game_id bigint not null references public.game(game_id) on delete cascade,
-  theme_name text not null references public.theme(name) on delete cascade,
-  primary key (game_id, theme_name)
-);
 create table if not exists public."user" (
   user_id bigint not null primary key,
   username text not null,
@@ -88,6 +82,77 @@ create table if not exists public.bgg_hotness_subscriptions (
   subscribed_at timestamptz not null default now(),
   last_sent_on date
 );
+
+-- Supabase Auth account to application profile mapping.
+create sequence if not exists public.user_user_id_seq as bigint;
+select setval(
+  'public.user_user_id_seq',
+  coalesce((select max(user_id) from public."user"), 1),
+  (select max(user_id) is not null from public."user")
+);
+alter sequence public.user_user_id_seq owned by public."user".user_id;
+alter table public."user"
+  alter column user_id set default nextval('public.user_user_id_seq'::regclass);
+alter table public."user"
+  add column if not exists auth_user_id uuid references auth.users(id) on delete cascade;
+alter table public."user"
+  add column if not exists bgg_username text;
+alter table public."user"
+  add column if not exists avatar_path text;
+create unique index if not exists user_auth_user_id_uidx
+  on public."user" (auth_user_id);
+create unique index if not exists user_authenticated_username_lower_uidx
+  on public."user" (lower(username))
+  where auth_user_id is not null;
+
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  profile_username text;
+begin
+  profile_username := nullif(btrim(new.raw_user_meta_data ->> 'username'), '');
+  if profile_username is null then
+    profile_username := 'player_' || left(new.id::text, 8);
+  end if;
+  if profile_username !~ '^[A-Za-z0-9_.-]{3,32}$' then
+    raise exception 'Username must be 3-32 letters, numbers, dots, underscores, or hyphens.';
+  end if;
+  insert into public."user" (auth_user_id, username, email)
+  values (new.id, profile_username, new.email)
+  on conflict (auth_user_id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created_create_profile on auth.users;
+create trigger on_auth_user_created_create_profile
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
+
+create or replace function public.sync_auth_profile_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  update public."user"
+  set email = new.email
+  where auth_user_id = new.id and email is distinct from new.email;
+  return new;
+end;
+$$;
+revoke all on function public.sync_auth_profile_email() from public, anon, authenticated;
+drop trigger if exists on_auth_user_email_changed_sync_profile on auth.users;
+create trigger on_auth_user_email_changed_sync_profile
+  after update of email on auth.users
+  for each row
+  when (old.email is distinct from new.email)
+  execute function public.sync_auth_profile_email();
 alter table public."user" add column if not exists default_scorecard_id bigint;
 create table if not exists public.user_collection (
   user_id bigint not null references public."user"(user_id) on delete cascade,
@@ -573,7 +638,6 @@ $$;
 create index if not exists game_name_idx on public.game using gin (to_tsvector('simple', name));
 create index if not exists game_mechanic_name_idx on public.game_mechanic(mechanic_name);
 create index if not exists game_subcategory_name_idx on public.game_subcategory(subcategory_name);
-create index if not exists game_theme_name_idx on public.game_theme(theme_name);
 drop function if exists public.random_catalog_game(text, text, text[], text[]);
 drop function if exists public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer);
 create or replace function public.random_catalog_game(
@@ -653,7 +717,8 @@ begin
   limit p_candidate_limit;
 end;
 $$;
-create or replace function public.sync_bgg_ranks(p_rows jsonb)
+drop function if exists public.sync_bgg_ranks(jsonb);
+create or replace function public.sync_bgg_ranks(p_rows jsonb, p_refresh_catalog boolean default false)
 returns integer
 language plpgsql
 security invoker
@@ -665,12 +730,24 @@ begin
   if jsonb_typeof(p_rows) <> 'array' then
     raise exception 'Rank updates must be a JSON array.';
   end if;
-  update public.game as game
-  set bgg_rank = ranked.bgg_rank
-  from jsonb_to_recordset(p_rows) as ranked(game_id bigint, bgg_rank integer)
-  where game.game_id = ranked.game_id
-    and ranked.bgg_rank is not null
-    and ranked.bgg_rank >= 0;
+  if p_refresh_catalog then
+    insert into public.game as game (game_id, name, bgg_rank)
+    select ranked.game_id, btrim(ranked.name), ranked.bgg_rank
+    from jsonb_to_recordset(p_rows) as ranked(game_id bigint, name text, bgg_rank integer)
+    where ranked.game_id > 0
+      and nullif(btrim(ranked.name), '') is not null
+      and (ranked.bgg_rank is null or ranked.bgg_rank >= 0)
+    on conflict (game_id) do update
+      set name = excluded.name,
+          bgg_rank = coalesce(excluded.bgg_rank, game.bgg_rank);
+  else
+    update public.game as game
+    set bgg_rank = ranked.bgg_rank
+    from jsonb_to_recordset(p_rows) as ranked(game_id bigint, name text, bgg_rank integer)
+    where game.game_id = ranked.game_id
+      and ranked.bgg_rank is not null
+      and ranked.bgg_rank >= 0;
+  end if;
   get diagnostics updated_count = row_count;
   return updated_count;
 end;
@@ -678,6 +755,10 @@ $$;
 grant select, insert, update, delete on all tables in schema public to service_role;
 grant usage on schema public to anon, authenticated;
 grant select on table public.game to anon, authenticated;
+grant usage on schema public to service_role;
+grant select on table public."user" to authenticated;
+grant select, insert, update, delete on table public.user_collection to authenticated;
+grant all on table public."user", public.user_collection, public.game to service_role;
 revoke all on table public."user", public.user_collection from anon;
 alter table public.game enable row level security;
 alter table public."user" enable row level security;
@@ -690,10 +771,60 @@ alter table public.play_player enable row level security;
 alter table public.play_expansion enable row level security;
 alter table public.user_expansion_base_game enable row level security;
 alter table public.bgg_hotness_subscriptions enable row level security;
+alter table public.mechanic enable row level security;
+alter table public.game_mechanic enable row level security;
+alter table public.subcategory enable row level security;
+alter table public.game_subcategory enable row level security;
 drop policy if exists website_read_games on public.game;
 create policy website_read_games on public.game for select to anon using (true);
 drop policy if exists authenticated_read_games on public.game;
 create policy authenticated_read_games on public.game for select to authenticated using (true);
+drop policy if exists authenticated_read_mechanics on public.mechanic;
+create policy authenticated_read_mechanics on public.mechanic for select to authenticated using (true);
+drop policy if exists authenticated_read_game_mechanics on public.game_mechanic;
+create policy authenticated_read_game_mechanics on public.game_mechanic for select to authenticated using (true);
+drop policy if exists authenticated_read_subcategories on public.subcategory;
+create policy authenticated_read_subcategories on public.subcategory for select to authenticated using (true);
+drop policy if exists authenticated_read_game_subcategories on public.game_subcategory;
+create policy authenticated_read_game_subcategories on public.game_subcategory for select to authenticated using (true);
+grant select on public.mechanic, public.game_mechanic, public.subcategory, public.game_subcategory to authenticated;
+
+create or replace function public.current_app_user_id()
+returns bigint
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select u.user_id from public."user" as u
+  where u.auth_user_id = (select auth.uid())
+  limit 1
+$$;
+revoke all on function public.current_app_user_id() from public, anon;
+grant execute on function public.current_app_user_id() to authenticated;
+
+drop policy if exists authenticated_read_own_user on public."user";
+create policy authenticated_read_own_user on public."user"
+  for select to authenticated using (auth_user_id = (select auth.uid()));
+drop policy if exists authenticated_update_own_user on public."user";
+create policy authenticated_update_own_user on public."user"
+  for update to authenticated
+  using (auth_user_id = (select auth.uid()))
+  with check (auth_user_id = (select auth.uid()));
+drop policy if exists authenticated_read_own_collection on public.user_collection;
+create policy authenticated_read_own_collection on public.user_collection
+  for select to authenticated using (user_id = (select public.current_app_user_id()));
+drop policy if exists authenticated_insert_own_collection on public.user_collection;
+create policy authenticated_insert_own_collection on public.user_collection
+  for insert to authenticated with check (user_id = (select public.current_app_user_id()));
+drop policy if exists authenticated_update_own_collection on public.user_collection;
+create policy authenticated_update_own_collection on public.user_collection
+  for update to authenticated
+  using (user_id = (select public.current_app_user_id()))
+  with check (user_id = (select public.current_app_user_id()));
+drop policy if exists authenticated_delete_own_collection on public.user_collection;
+create policy authenticated_delete_own_collection on public.user_collection
+  for delete to authenticated using (user_id = (select public.current_app_user_id()));
 drop policy if exists website_read_users on public."user";
 drop policy if exists website_read_collection on public.user_collection;
 drop policy if exists user_owns_player_rows on public.player;
@@ -745,6 +876,8 @@ revoke all on table public.bgg_hotness_subscriptions from anon;
 grant select, insert, update, delete on table public.bgg_hotness_subscriptions to authenticated;
 grant all on table public.bgg_hotness_subscriptions to service_role;
 grant update (default_scorecard_id) on public."user" to authenticated;
+grant update (bgg_username) on public."user" to authenticated;
+grant update (username, avatar_path) on public."user" to authenticated;
 revoke all on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) from public, anon, authenticated;
 revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) from public, anon;
 grant execute on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) to authenticated;
@@ -752,11 +885,85 @@ revoke all on function public.set_expansion_base_game_link(bigint, bigint, boole
 grant execute on function public.set_expansion_base_game_link(bigint, bigint, boolean) to authenticated;
 revoke all on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer, boolean) from public, anon;
 grant execute on function public.random_catalog_game(text, text, text[], text[], integer, text, integer, bigint[], integer, boolean) to authenticated;
-revoke all on function public.sync_bgg_ranks(jsonb) from public, anon, authenticated;
-grant execute on function public.sync_bgg_ranks(jsonb) to service_role;
+revoke all on function public.sync_bgg_ranks(jsonb, boolean) from public, anon, authenticated;
+grant execute on function public.sync_bgg_ranks(jsonb, boolean) to service_role;
 revoke all on function public.sync_user_collection_numplays(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.sync_numplays_after_play_change() from public, anon, authenticated;
 revoke all on function public.sync_numplays_before_collection_change() from public, anon, authenticated;
 grant execute on function public.sync_user_collection_numplays(bigint, bigint) to service_role;
 grant execute on function public.sync_numplays_after_play_change() to service_role;
 grant execute on function public.sync_numplays_before_collection_change() to service_role;
+
+create or replace function public.lookup_auth_email_by_username(p_username text)
+returns text
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select u.email from public."user" as u
+  where u.auth_user_id is not null and lower(u.username) = lower(p_username)
+  limit 1
+$$;
+revoke all on function public.lookup_auth_email_by_username(text) from public, anon, authenticated;
+grant execute on function public.lookup_auth_email_by_username(text) to service_role;
+
+create or replace function public.is_username_available(p_username text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select case
+    when btrim(coalesce(p_username, '')) !~ '^[A-Za-z0-9_.-]{3,32}$' then false
+    else not exists (
+      select 1 from public."user" as u
+      where lower(u.username) = lower(btrim(p_username))
+    )
+  end
+$$;
+revoke all on function public.is_username_available(text) from public;
+grant execute on function public.is_username_available(text) to anon, authenticated;
+
+create or replace function public.add_game_to_my_collection(p_game_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  app_user_id bigint := public.current_app_user_id();
+begin
+  if app_user_id is null then
+    raise exception 'A signed-in application profile is required.';
+  end if;
+  insert into public.user_collection (user_id, game_id, numplays, own)
+  values (app_user_id, p_game_id, 0, true)
+  on conflict (user_id, game_id) do update set own = true;
+end;
+$$;
+revoke all on function public.add_game_to_my_collection(bigint) from public, anon;
+grant execute on function public.add_game_to_my_collection(bigint) to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('profile-pictures', 'profile-pictures', false, 5242880,
+        array['image/jpeg', 'image/png', 'image/webp']::text[])
+on conflict (id) do update set public = false,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists profile_picture_read_own on storage.objects;
+create policy profile_picture_read_own on storage.objects for select to authenticated
+  using (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = (select auth.uid()::text));
+drop policy if exists profile_picture_insert_own on storage.objects;
+create policy profile_picture_insert_own on storage.objects for insert to authenticated
+  with check (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = (select auth.uid()::text));
+drop policy if exists profile_picture_update_own on storage.objects;
+create policy profile_picture_update_own on storage.objects for update to authenticated
+  using (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = (select auth.uid()::text))
+  with check (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = (select auth.uid()::text));
+drop policy if exists profile_picture_delete_own on storage.objects;
+create policy profile_picture_delete_own on storage.objects for delete to authenticated
+  using (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = (select auth.uid()::text));
+
+notify pgrst, 'reload schema';
