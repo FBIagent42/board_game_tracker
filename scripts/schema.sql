@@ -82,6 +82,12 @@ create table if not exists public."user" (
   email text,
   default_scorecard_id bigint
 );
+create table if not exists public.bgg_hotness_subscriptions (
+  user_id bigint primary key references public."user"(user_id) on delete cascade,
+  email text not null check (char_length(btrim(email)) between 3 and 320),
+  subscribed_at timestamptz not null default now(),
+  last_sent_on date
+);
 alter table public."user" add column if not exists default_scorecard_id bigint;
 create table if not exists public.user_collection (
   user_id bigint not null references public."user"(user_id) on delete cascade,
@@ -683,6 +689,7 @@ alter table public.play enable row level security;
 alter table public.play_player enable row level security;
 alter table public.play_expansion enable row level security;
 alter table public.user_expansion_base_game enable row level security;
+alter table public.bgg_hotness_subscriptions enable row level security;
 drop policy if exists website_read_games on public.game;
 create policy website_read_games on public.game for select to anon using (true);
 drop policy if exists authenticated_read_games on public.game;
@@ -724,11 +731,19 @@ create policy user_owns_expansion_base_game_rows on public.user_expansion_base_g
   for all to authenticated
   using (user_id = (select public.current_app_user_id()))
   with check (user_id = (select public.current_app_user_id()));
+drop policy if exists user_owns_bgg_hotness_subscription on public.bgg_hotness_subscriptions;
+create policy user_owns_bgg_hotness_subscription
+  on public.bgg_hotness_subscriptions for all to authenticated
+  using (user_id = (select public.current_app_user_id()))
+  with check (user_id = (select public.current_app_user_id()));
 revoke all on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player, public.play_expansion, public.user_expansion_base_game from anon;
 grant select, insert, update, delete on table public.player, public.scorecard, public.user_game_scorecard_default, public.play, public.play_player to authenticated;
 grant select on table public.play_expansion to authenticated;
 grant select on table public.user_expansion_base_game to authenticated;
 revoke insert, update, delete on table public.user_expansion_base_game from authenticated;
+revoke all on table public.bgg_hotness_subscriptions from anon;
+grant select, insert, update, delete on table public.bgg_hotness_subscriptions to authenticated;
+grant all on table public.bgg_hotness_subscriptions to service_role;
 grant update (default_scorecard_id) on public."user" to authenticated;
 revoke all on function public.save_play_with_scores(bigint, bigint, bigint, timestamptz, jsonb) from public, anon, authenticated;
 revoke all on function public.save_play_with_expansions(bigint, bigint, bigint, timestamptz, jsonb, bigint[]) from public, anon;

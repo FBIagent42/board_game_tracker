@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f4f3ef" />
     <meta name="description" content="Browse your board game collection." />
     <title>Collection - Game Shelf</title>
-    <link rel="stylesheet" href="styles.css?v=20261208-top100-filter" />
+    <link rel="stylesheet" href="styles.css?v=20261208-hotness-digest" />
     <script src="site-nav.js" defer></script>
-    <script src="app.js?v=20261208-bgg-rank-sort" defer></script>
+    <script src="app.js?v=20261208-hotness-digest" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -32,6 +32,7 @@
         <span id="bgg-connection-status" class="bgg-connection-status"></span>
         <button id="connect-bgg" class="button-secondary" type="button">Connect BGG</button>
         <button id="import-bgg-collection" class="button-secondary" type="button">Import from BGG</button>
+        <button id="manage-hotness-email" class="button-secondary" type="button">Daily hot games email</button>
         <button id="open-game-search" class="button-primary" type="button">Add or search games <span aria-hidden="true">+</span></button>
       </div>
     </aside>
@@ -241,6 +242,25 @@
       <div class="dialog-actions">
         <button id="cancel-bgg-import" class="button-secondary" type="button">Cancel</button>
         <button id="save-bgg-username" class="button-primary" type="submit">Save BGG username</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="hotness-subscription-dialog" class="import-dialog">
+    <form id="hotness-subscription-form">
+      <p class="eyebrow">BoardGameGeek Hotness</p>
+      <h2>Daily hot games email</h2>
+      <p class="intro">Get the day&rsquo;s top 10 hot board games from BGG by email. You can unsubscribe here at any time.</p>
+      <label for="hotness-email">Email address</label>
+      <input id="hotness-email" name="hotness-email" type="email" autocomplete="email" required />
+      <label class="hotness-opt-in" for="hotness-email-opt-in">
+        <input id="hotness-email-opt-in" type="checkbox" />
+        Send me the daily digest
+      </label>
+      <p id="hotness-subscription-status" class="message" role="status" aria-live="polite" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-hotness-subscription" class="button-secondary" type="button">Cancel</button>
+        <button id="save-hotness-subscription" class="button-primary" type="submit">Save preferences</button>
       </div>
     </form>
   </dialog>

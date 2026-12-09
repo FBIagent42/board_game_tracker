@@ -19,6 +19,12 @@ const importBggButton = document.querySelector("#import-bgg-collection");
 const bggUsernameInput = document.querySelector("#bgg-username");
 const bggConnectionStatus = document.querySelector("#bgg-connection-status");
 const gameDetailDialog = document.querySelector("#game-detail-dialog");
+const hotnessSubscriptionDialog = document.querySelector("#hotness-subscription-dialog");
+const hotnessSubscriptionForm = document.querySelector("#hotness-subscription-form");
+const hotnessEmailInput = document.querySelector("#hotness-email");
+const hotnessOptIn = document.querySelector("#hotness-email-opt-in");
+const hotnessSubscriptionStatus = document.querySelector("#hotness-subscription-status");
+const saveHotnessSubscriptionButton = document.querySelector("#save-hotness-subscription");
 
 let supabaseUrl;
 let anonKey;
@@ -30,6 +36,7 @@ let games = [];
 let catalogMatches = [];
 let collectionClassifications = new Map();
 let expansionBaseGameLinks = [];
+let hotnessSubscription = null;
 let catalogClassifications = new Map();
 let facetOptions = { categories: [], mechanics: [] };
 const facetSelections = {
@@ -222,17 +229,26 @@ async function loadCollection() {
   renderCollection();
 }
 
+async function loadHotnessSubscription() {
+  const rows = await supabaseGet("bgg_hotness_subscriptions", {
+    select: "email,last_sent_on",
+    user_id: `eq.${currentUser.user_id}`,
+    limit: "1",
+  });
+  hotnessSubscription = rows[0] || null;
+}
+
 async function openUserSession(session) {
   currentSession = session;
   const users = await supabaseGet("user", {
-    select: "user_id,username,bgg_username",
+    select: "user_id,username,bgg_username,email",
     auth_user_id: `eq.${session.user.id}`,
     limit: "1",
   });
   if (!users.length) throw new Error("Your account profile is still being created. Please sign out and try again shortly.");
 
   currentUser = users[0];
-  await Promise.all([loadCollection(), loadFacetOptions()]);
+  await Promise.all([loadCollection(), loadFacetOptions(), loadHotnessSubscription()]);
   collectionView.hidden = false;
 }
 
@@ -1059,6 +1075,46 @@ document.querySelector("#sign-out").addEventListener("click", async (event) => {
 });
 
 document.querySelector("#open-game-search").addEventListener("click", openCatalogSearch);
+document.querySelector("#manage-hotness-email").addEventListener("click", () => {
+  hotnessEmailInput.value = hotnessSubscription?.email || currentUser?.email || "";
+  hotnessOptIn.checked = Boolean(hotnessSubscription);
+  hotnessEmailInput.required = hotnessOptIn.checked;
+  showMessage(hotnessSubscriptionStatus, "");
+  hotnessSubscriptionDialog.showModal();
+});
+hotnessOptIn.addEventListener("change", () => {
+  hotnessEmailInput.required = hotnessOptIn.checked;
+});
+document.querySelector("#cancel-hotness-subscription").addEventListener("click", () => hotnessSubscriptionDialog.close());
+hotnessSubscriptionForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const email = hotnessEmailInput.value.trim();
+  saveHotnessSubscriptionButton.disabled = true;
+  saveHotnessSubscriptionButton.textContent = "Saving…";
+  try {
+    if (hotnessOptIn.checked) {
+      const { error } = await supabaseClient.from("bgg_hotness_subscriptions").upsert({
+        user_id: Number(currentUser.user_id),
+        email,
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+      hotnessSubscription = { email };
+      showMessage(hotnessSubscriptionStatus, "You’re subscribed to the daily hot games email.");
+    } else {
+      const { error } = await supabaseClient.from("bgg_hotness_subscriptions")
+        .delete()
+        .eq("user_id", Number(currentUser.user_id));
+      if (error) throw error;
+      hotnessSubscription = null;
+      showMessage(hotnessSubscriptionStatus, "You’re unsubscribed from the daily hot games email.");
+    }
+  } catch (error) {
+    showMessage(hotnessSubscriptionStatus, error.message || "Could not save email preferences.", true);
+  } finally {
+    saveHotnessSubscriptionButton.disabled = false;
+    saveHotnessSubscriptionButton.textContent = "Save preferences";
+  }
+});
 catalogResults.addEventListener("click", (event) => {
   const button = event.target.closest("[data-add-game]");
   if (button) void addGameToCollection(button.dataset.addGame, button);

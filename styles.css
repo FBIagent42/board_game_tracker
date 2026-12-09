@@ -188,6 +188,8 @@ input:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rg
 .import-dialog h2 { margin-bottom: 10px; font: 700 27px 'Playfair Display', Georgia, serif; }
 .import-dialog .intro { margin-bottom: 21px; font-size: 13px; }
 .import-dialog label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.hotness-opt-in { display: flex !important; align-items: center; gap: 9px; }
+.import-dialog .hotness-opt-in input { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; accent-color: var(--green); }
 .game-default-dialog { position: relative; max-height: min(86vh, 720px); overflow: auto; }
 .game-default-dialog-close { position: absolute; top: 12px; right: 14px; width: 32px; height: 32px; border: 0; border-radius: 50%; color: var(--muted); background: transparent; font-size: 24px; line-height: 1; }
 .game-default-dialog-close:hover { color: var(--ink); background: #f0f2ec; }

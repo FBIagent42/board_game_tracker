@@ -113,6 +113,20 @@ Add these repository Actions secrets under **Settings → Secrets and variables 
 
 The workflow syncs the overall `rank` column for games already present in the Supabase catalog. The SQL migration seeds the current Top 100 from `data/boardgames_ranks.csv`; later weekly runs refresh ranks from BGG's dump.
 
+### Daily BGG Hotness email
+
+Signed-in users can opt in or out from **Collection tools → Daily hot games email**. The subscription table is protected by row-level security so users can manage only their own email preference.
+
+The daily sender is `scripts/send_bgg_hotness_digest.py`, scheduled by `.github/workflows/bgg-hotness-digest.yml` at 14:17 UTC. It sends mail through Gmail SMTP using a dedicated sender account and an App Password. Add these GitHub Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `SUPABASE_URL`: the Supabase project URL.
+- `SUPABASE_SERVICE_ROLE_KEY`: allows the workflow to read subscriptions and record deliveries.
+- `BGG_KEY`: the BGG API key used to read `/xmlapi2/hot?type=boardgame`.
+- `GMAIL_USERNAME`: the sender Gmail address.
+- `GMAIL_APP_PASSWORD`: an App Password for that sender account.
+
+Enable 2-Step Verification on the sender account before creating an App Password. Use a separate account for these automated messages and store the App Password only as a GitHub Actions secret. Gmail's daily sending limits apply. In the example Canvas project, the service account is used for Google Sheets; the weekly email itself uses Gmail SMTP and an App Password. This digest follows that same tested email-sending pattern. The service account is not needed to send these emails.
+
 BGG's documented API does not provide a supported “added since” or publication date-range filter. The recent-year updater therefore filters the local ranks CSV by `yearpublished`; to discover newly listed games, that CSV must be refreshed first. A full scrape of the current 183k-ID snapshot would take at least about 12.7 hours at the required request interval, before retries and processing.
 
 ## Authentication and collection management
