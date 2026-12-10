@@ -40,13 +40,14 @@ flowchart LR
     Actions --> Gmail
 ```
 
-## Demo video or GIF
+## Demo video
 
-No demo video or GIF is currently included in the repository. A useful walkthrough would show signing in, searching for and adding a game, recording a play with a scorecard, and viewing the Stats page. Add a recording here when available:
+<video controls width="100%">
+  <source src="pics/website_demo.mp4" type="video/mp4">
+  Your browser does not support the video tag.
+</video>
 
-<!-- Replace this note with an embedded GIF or link to the demo video. -->
-
-## What did you learn?
+## What did I learn?
 
 - **Designing a relational model for shared and private data:** The game catalog is shared, while collections, players, scorecards, and plays belong to individual accounts. Composite keys, foreign keys, and row-level security help maintain those relationships and protect user data.
 - **Working with an external API that can be delayed or rate-limited:** BGG requires 5 seconds in-between requests, so the app handles queued and transient responses, spaces game-detail requests, and stores details in Supabase for later searches.

@@ -23,5 +23,6 @@
 | 12/08/2026 | Added BGG rank to info and filters | 1.5   |
 | 12/09/2026 | Added profile, editing of username, password, and email. Also cleaned up repository | 1.0   |
 | 12/08/2026 | Updated README and Weekly progress | 1.0   |
-| **Total** |                           | **[30.5](#SUM(C1:C23))** |
+| 12/08/2026 | Created final report | 1.0   |
+| **Total** |                           | **[31.5](#SUM(C1:C24))** |
 
