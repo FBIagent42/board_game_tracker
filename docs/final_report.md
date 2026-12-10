@@ -49,8 +49,9 @@ No demo video or GIF is currently included in the repository. A useful walkthrou
 ## What did you learn?
 
 - **Designing a relational model for shared and private data:** The game catalog is shared, while collections, players, scorecards, and plays belong to individual accounts. Composite keys, foreign keys, and row-level security help maintain those relationships and protect user data.
-- **Working with an external API that can be delayed or rate-limited:** BGG collection requests may be queued, so the app handles queued and transient responses, spaces game-detail requests, and stores details in Supabase for later searches.
-- **Building features around incomplete data:** The catalog can start with a BGG ID and name, then fill in images, player counts, classifications, and other available details when people request games. I learned how to think around rate limitations and data size limits.
+- **Working with an external API that can be delayed or rate-limited:** BGG requires 5 seconds in-between requests, so the app handles queued and transient responses, spaces game-detail requests, and stores details in Supabase for later searches.
+- **BGG API** I learned about the inner working of the BGG api, which required requesting and waiting for access. I learned about the different endpoints that they offer.
+- **Building features around incomplete data:** The catalog can start with a BGG ID and name, then fill in images, player counts, classifications, and other available details when people search the game. This way the database grows without having to spend a lot of time loading data. I also learned how to think around rate limitations and data size limits.
 - **GitHub Actions** I extended my skills of GitHub actions to automate scripts such as daily emails and rank updating.
 - **The limitations of AI Agents** I learned more of the limitations that AI has and the guidance it needs from a human mind.
 
@@ -76,7 +77,7 @@ Application-level failover is limited to retries and manual reruns of GitHub Act
 
 ### Scaling and performance
 
-The static website is served by GitHub Pages, while Supabase provides the managed database, authentication, and storage. Game details are fetched on demand instead of scraping every game's full metadata up front. The enrichment function requests at most 20 games from BGG per API call, checks completeness before fetching, and applies a 30-day cooldown to previously checked games. Imports and rank updates are sent in batches.
+The static website is served by GitHub Pages, while Supabase provides the managed database, authentication, and storage. Game details are fetched on demand instead of scraping every game's full metadata up front. The enrichment function requests at most 20 games from BGG per API call, checks completeness before fetching, and applies a 30-day cooldown to previously checked games. Imports and rank updates are sent in batches. There would be scaling issues if I did not upgrade to a better Supabase plan as they limit the number of requests to the database. If I had a substantial number of users I could exceed this limit or the database size limit. As users increased I would want to grab the entire database from BGG and do a rotating refresh to make sure I have correct data. If I were to turn this website into an app I would want to store most of the user specific data on the users device rather than my database.
 
 The database has indexes for common lookups such as game names, ranks, plays by game and date, and game classifications. The project has not been load-tested. Random catalog selection currently uses a database query ordered by `random()`, which may need optimization as the catalog or traffic grows.
 
@@ -84,8 +85,3 @@ The database has indexes for common lookups such as game names, ranks, plays by 
 
 Supabase Auth handles password verification, password storage, and session tokens; the app does not store plaintext passwords. Users enter a username, which a server-side Edge Function resolves to the account email before asking Supabase Auth to verify the password. Row-level security uses the signed-in Auth identity to limit collection, player, play, and scorecard access to the correct application user. The browser uses only the public Supabase key.
 
-### Concurrency and BGG rate limiting
-
-BGG detail requests share a database-backed request gate. Each enrichment invocation reserves a slot at least five seconds after the previous slot, so simultaneous searches are serialized across users. The function checks Supabase again after waiting in case another request already enriched the same game. If its place in the queue would exceed the function's wait window, it returns a retry response with a `Retry-After` value.
-
-GitHub Actions workflows use concurrency groups to avoid overlapping runs of the same rank sync, catalog refresh, or email job.
