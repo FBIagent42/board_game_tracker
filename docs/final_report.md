@@ -42,10 +42,7 @@ flowchart LR
 
 ## Demo video
 
-<video controls width="100%">
-  <source src="pics/website_demo.mp4" type="video/mp4">
-  Your browser does not support the video tag.
-</video>
+https://github.com/user-attachments/assets/eb6956f1-a07c-447e-8f96-ce4f5c7e28f8
 
 ## What did I learn?
 
